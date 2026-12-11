@@ -1,4 +1,4 @@
-vim9script
+vim9script noclear
 # micro.vim/plugin/micro/surround.vim
 # micro.surround: add, delete and replace surroundings (modelled after mini.surround)
 #

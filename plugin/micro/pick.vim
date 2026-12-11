@@ -1,4 +1,4 @@
-vim9script
+vim9script noclear
 # micro.vim/plugin/micro/pick.vim
 # micro.pick: fuzzy picker in a popup (modelled after mini.pick, no preview)
 #
