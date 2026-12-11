@@ -234,6 +234,7 @@ export def Open()
   SetupHighlights()
   view = Busy() ? 'batch' : 'overview'
   if IsOpen()
+    popup_setoptions(winid, {mapping: view !=# 'overview', firstline: 1})
     Render()
     return
   endif
@@ -248,7 +249,9 @@ export def Open()
     borderchars: ['─', '│', '─', '│', '╭', '╮', '╯', '╰'],
     highlight: 'MicroPackNormal',
     borderhighlight: ['MicroPackBorder'],
-    mapping: true,   # the popup must not disable the user's mappings
+    # The overview takes every key (as if it had focus); progress windows
+    # let keys and mappings through so you can keep editing
+    mapping: view !=# 'overview',
     filter: Filter,
     callback: (id, result) => {
       winid = 0
@@ -1408,6 +1411,7 @@ def RunBatch(title: string, tasks: list<dict<any>>, OnDone: func(list<dict<any>>
   batch = {title: title, tasks: tasks, queue: tasks->copy(), running: 0, done: false, OnDone: OnDone}
   Open()
   view = 'batch'
+  popup_setoptions(winid, {mapping: true})
   if timer == 0
     timer = timer_start(80, Tick, {repeat: -1})
   endif
@@ -1423,6 +1427,11 @@ def Pump()
     batch.done = true
     call(batch.OnDone, [batch.tasks])
     Render()
+    # Mappings are off while the popup is up: don't keep it around for
+    # nothing. Close it after a successful batch; keep it on errors.
+    if batch.tasks->copy()->filter((_, t) => t.status ==# 'error')->empty()
+      timer_start(2000, (_) => CloseBatchPopup())
+    endif
   endif
 enddef
 
@@ -1430,6 +1439,12 @@ def StartTask(task: dict<any>)
   task.status = 'running'
   batch.running += 1
   call(task.Run, [task, (ok: bool) => TaskDone(task, ok)])
+enddef
+
+def CloseBatchPopup()
+  if IsOpen() && view ==# 'batch' && !Busy()
+    popup_close(winid)
+  endif
 enddef
 
 def TaskDone(task: dict<any>, ok: bool)
@@ -1550,15 +1565,36 @@ def Filter(id: number, key: string): bool
   if key ==# 'q' || key == "\<Esc>"
     popup_close(id)
     return true
-  elseif view ==# 'overview' && key ==# 'U'
+  endif
+  if view !=# 'overview'
+    return false   # installing/updating: keys go to the editor
+  endif
+  # Overview: every key belongs to the popup, nothing reaches the buffer
+  if key ==# 'U'
     popup_close(id)
     timer_start(0, (_) => Update())
-    return true
-  elseif view ==# 'overview' && key ==# 'X'
+  elseif key ==# 'X'
     timer_start(0, (_) => DeleteInactive())
-    return true
+  elseif key ==# 'j' || key == "\<Down>"
+    Scroll(id, 1)
+  elseif key ==# 'k' || key == "\<Up>"
+    Scroll(id, -1)
+  elseif key == "\<C-d>"
+    Scroll(id, winheight(id) / 2)
+  elseif key == "\<C-u>"
+    Scroll(id, -winheight(id) / 2)
+  elseif key ==# 'g'
+    Scroll(id, -line('$', id))
+  elseif key ==# 'G'
+    Scroll(id, line('$', id))
   endif
-  return false   # every other key goes to the editor
+  return true
+enddef
+
+def Scroll(id: number, delta: number)
+  var first = max([1, popup_getoptions(id).firstline])
+  var last = max([1, line('$', id) - winheight(id) + 1])
+  popup_setoptions(id, {firstline: min([max([1, first + delta]), last])})
 enddef
 
 def DeleteInactive()
@@ -1676,8 +1712,8 @@ def OverviewLines(): list<dict<any>>
     endfor
   endif
 
-  var keys = '  U update   X delete inactive   q close'
-  lines += [Line(''), Line(keys, [[3, 1, 'MicroPackKey'], [14, 1, 'MicroPackKey'], [34, 1, 'MicroPackKey']])]
+  var keys = '  U update   X delete inactive   j/k scroll   q close'
+  lines += [Line(''), Line(keys, [[3, 1, 'MicroPackKey'], [14, 1, 'MicroPackKey'], [34, 3, 'MicroPackKey'], [48, 1, 'MicroPackKey']])]
   return lines
 enddef
 

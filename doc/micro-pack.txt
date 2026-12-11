@@ -285,14 +285,19 @@ For example, to run a build step: >
 10. Status window                                          *micro-pack-window*
 
 |:MicroPack| opens a popup with every plugin: loaded, not loaded (with its
-triggers), not installed, and inactive. While git runs, it shows the
-progress of each job instead.
+triggers), not installed, and inactive. Vim popups cannot take the cursor,
+so this one takes every key instead, as if it had focus: nothing you type
+reaches the buffer or its mappings while it is open.
 
 	U	Update all plugins.
 	X	Remove inactive plugins (asks first).
+	j k	Scroll (also <Down> <Up>, <C-d> <C-u>, g G).
 	q <Esc>	Close.
 
-Other keys go to the editor as usual.
+While git runs (installs at startup, updates), the popup shows the progress
+of each job and lets keys and mappings through, so you can keep editing.
+Close it with q or <Esc>; if you mapped q in the current buffer (netrw, for
+example), use <Esc>. After a batch without errors it closes by itself.
 
 Highlight groups (link them to change the colors):
 	MicroPackNormal  MicroPackBorder  MicroPackTitle  MicroPackSection
