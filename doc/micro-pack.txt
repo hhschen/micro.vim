@@ -1,0 +1,319 @@
+*micro-pack.txt*  Plugin manager for Vim 9.1+, modelled on Neovim's vim.pack
+
+==============================================================================
+CONTENTS                                                          *micro-pack*
+
+  1. Introduction ....................... |micro-pack-intro|
+  2. Quick start ........................ |micro-pack-quickstart|
+  3. Plugin specs ....................... |micro-pack-spec|
+  4. Lazy loading ....................... |micro-pack-lazy|
+  5. Commands ........................... |micro-pack-commands|
+  6. Functions .......................... |micro-pack-functions|
+  7. Lockfile ........................... |micro-pack-lockfile|
+  8. Updating ........................... |micro-pack-update|
+  9. Events ............................. |micro-pack-events|
+ 10. Status window ...................... |micro-pack-window|
+ 11. Differences from vim.pack .......... |micro-pack-vim.pack|
+
+==============================================================================
+1. Introduction                                             *micro-pack-intro*
+
+micro.pack installs, loads, updates and removes plugins with Git. It follows
+the design of Neovim's |vim.pack| (same functions, lockfile and update
+confirmation buffer) and adds lazy loading in the style of lazy.nvim.
+
+Plugins live in a directory of their own, see |packages|: >
+	~/.local/share/vim/site/pack/micro/opt/{name}
+<($XDG_DATA_HOME is respected.) Every directory there is managed by
+micro.pack. Plugins are loaded with |:packadd|, so Vim itself handles
+"plugin/", "after/", "ftdetect/" and the rest.
+
+==============================================================================
+2. Quick start                                         *micro-pack-quickstart*
+
+In your vimrc (Vim9 script): >
+	vim9script
+	g:mapleader = ' '        # before Add() when lazy `keys` use <leader>
+	import autoload 'micro/pack.vim'
+
+	pack.Add([
+	  'tpope/vim-fugitive',
+	  {src: 'mbbill/undotree', cmd: 'UndotreeToggle'},
+	  {src: 'preservim/vim-markdown', ft: 'markdown'},
+	])
+
+	filetype plugin indent on    # after Add(), see below
+	syntax on
+<
+Missing plugins are installed in the background right after startup: you
+are asked to confirm first, then a window shows the progress. Plugins that
+are not lazy are loaded as soon as they are installed.
+
+Call `filetype plugin indent on` after |micro.pack.Add()| so that the
+"ftdetect/" scripts of the plugins are found.
+
+==============================================================================
+3. Plugin specs                                              *micro-pack-spec*
+
+A spec is a string, the plugin's source, or a dict. A source is any URL that
+`git clone` understands, or "owner/repo" for GitHub.
+
+	src		Source (required).
+	name		Directory name. Default: the repository name.
+	version		Branch, tag or commit to follow. Default: the
+			default branch of the repository.
+	data		Anything; handed back by |micro.pack.Get()| and in
+			|micro-pack-events|.
+	init		Function run at startup, before the plugin is
+			loaded (also for lazy plugins). Use it to set
+			g: variables the plugin reads.
+	config		Function run right after the plugin is loaded.
+
+Lazy loading, see |micro-pack-lazy|:
+
+	lazy		true: load only through triggers, dependencies or
+			|micro.pack.Load()|.
+	cmd		Command name(s).
+	ft		Filetype(s).
+	event		Event(s): "InsertEnter", "BufReadPost *.md",
+			"VeryLazy".
+	keys		Mapping(s): "<leader>u" or a dict, see below.
+	dependencies	Specs, or names of plugins added elsewhere, that are
+			loaded before this plugin. A dependency that is not
+			added on its own is lazy: it is loaded with the
+			plugin that needs it.
+
+A `config` function that uses something from the plugin's "plugin/"
+directory (a command, a mapping) does not find it during startup: Vim
+sources "plugin/" files only after the vimrc. Autoload functions work.
+
+Vim9 lambdas with a {} body must span several lines: >
+	{src: 'x/y', config: () => {
+	  g:y_option = 1
+	}},
+<For one command, `execute()` fits on one line: >
+	{src: 'x/colors', config: () => execute('colorscheme dark')},
+<
+==============================================================================
+4. Lazy loading                                              *micro-pack-lazy*
+
+A plugin with `cmd`, `ft`, `event` or `keys` is lazy. micro.pack puts a stub
+in place of each trigger; the first time a stub is used it is removed, the
+plugin (and its dependencies) is loaded, and the action is replayed:
+
+cmd	A user command with the same name. Arguments, ! and a range are
+	passed on. Completing its arguments also loads the plugin.
+
+ft	A |FileType| autocommand. After loading, the plugin's ftplugin,
+	indent and syntax files are applied to the buffer. The "ftdetect/"
+	scripts of lazy plugins are sourced at startup, so new filetypes are
+	detected before the plugin is loaded.
+
+event	An autocommand. After loading, the event is replayed only for the
+	autocommands the plugin itself just defined. "VeryLazy" loads the
+	plugin right after startup.
+
+keys	A mapping. Items are strings ("<leader>u", Normal mode) or dicts:
+		lhs	The keys.
+		rhs	Optional: mapping to define once the plugin is
+			loaded. Without it the plugin must map {lhs}.
+		mode	Mode(s), default "n".
+		remap	Use |:map| instead of |:noremap|. Default false.
+		silent	Default true.
+	A count and a register are passed on in Normal mode. Set
+	|g:mapleader| before |micro.pack.Add()|: the stubs are mapped there.
+
+Do not map the same keys yourself elsewhere in your vimrc: that mapping
+replaces the stub. Give the `rhs` in the spec instead.
+
+==============================================================================
+5. Commands                                              *micro-pack-commands*
+
+							*:MicroPack*
+:MicroPack		Open the status window, see |micro-pack-window|.
+
+							*:MicroPackUpdate*
+:MicroPackUpdate[!] [++offline] [++lockfile] [{name} ...]
+			Update the named plugins, default all of them.
+			Shows the confirmation buffer, see
+			|micro-pack-update|; with ! updates right away.
+			++offline	Do not download anything new.
+			++lockfile	Go to the revisions in the lockfile.
+
+							*:MicroPackDel*
+:MicroPackDel[!] {name} ...
+			Remove plugins from disk and from the lockfile.
+			Plugins added in this session are only removed
+			with !; remove them from your vimrc first, or they
+			are installed again at the next start.
+:MicroPackDel[!] ++all	Remove all inactive plugins (installed but not
+			added in this session). With ! remove all plugins.
+
+==============================================================================
+6. Functions                                            *micro-pack-functions*
+
+Import them with: >
+	import autoload 'micro/pack.vim'
+<
+						*micro.pack.Add()*
+pack.Add({specs} [, {opts}])
+	Add plugins to the session, see |micro-pack-spec|. Plugins on disk
+	are loaded (or get their lazy triggers); missing ones are installed
+	after startup. A plugin added a second time keeps its first spec.
+	{opts}:
+		confirm	Ask before installing. Default true.
+		load	false: only add plugins to 'runtimepath' (like
+			|:packadd!|). A function: called with
+			{spec, path}, it loads the plugin itself.
+
+						*micro.pack.Update()*
+pack.Update([{names} [, {opts}]])
+	Same as |:MicroPackUpdate|. {opts}: `force` (bool), `offline` (bool),
+	`target` ("version" or "lockfile").
+
+						*micro.pack.Del()*
+pack.Del({names} [, {opts}])
+	Same as |:MicroPackDel|. {opts}: `force` (bool).
+
+						*micro.pack.Get()*
+pack.Get([{names} [, {opts}]])
+	List of dicts, one per managed plugin:
+		active	Added in this session.
+		loaded	Loaded in this session.
+		lazy	Lazy.
+		path	Directory.
+		spec	{name, src, version?, data?}
+		rev	Current commit.
+	With `info` (default true) also:
+		branches  Remote branches, the default one first.
+		tags	  Tags, newest first.
+		rev_to	  Commit an update would go to.
+	{opts}: `info` (bool), `offline` (bool, default true: no fetch
+	before computing `rev_to`).
+
+						*micro.pack.Load()*
+pack.Load({names})
+	Load lazy plugins now.
+
+						*micro.pack.Open()*
+pack.Open()
+	Same as |:MicroPack|.
+
+						*micro.pack.Setup()*
+pack.Setup({opts})
+	Change options; call it before the first |micro.pack.Add()|.
+		root	  Base directory. Default:
+			  "~/.local/share/vim/site"
+		lockfile  Lockfile path. Default: "micro-pack-lock.json"
+			  next to your vimrc.
+		log	  Log of applied updates. Default:
+			  "~/.local/state/vim/micro-pack.log"
+		jobs	  Parallel git jobs. Default: 8.
+
+==============================================================================
+7. Lockfile                                              *micro-pack-lockfile*
+
+micro-pack-lock.json, next to your vimrc, records the source and commit of
+every managed plugin (and its `version`, as in vim.pack). Put it under
+version control with your vimrc.
+
+On the first |micro.pack.Add()| of a session the lockfile and the disk are
+made to agree:
+- Plugins on disk but missing from the lockfile are recorded.
+- Plugins in the lockfile but missing on disk are installed at the locked
+  commit, not at the newest one. This is how another machine gets exactly
+  the same plugins: pull your config and start Vim.
+
+Do not edit the lockfile by hand. To go back after an update, restore the
+previous lockfile (`git checkout HEAD -- micro-pack-lock.json`), restart Vim
+and run `:MicroPackUpdate ++lockfile`.
+
+==============================================================================
+8. Updating                                                *micro-pack-update*
+
+|:MicroPackUpdate| fetches every plugin in parallel, then opens a buffer in
+a new tab page that lists them in three sections:
+
+	# Error		Plugins that cannot be updated, and why.
+	# Update	Plugins with pending changes: lines starting with
+			">" are new commits, "<" are commits that would be
+			reverted.
+	# Same		Plugins that are up to date. For a plugin pinned to
+			a tag, newer tags are listed.
+
+	]] [[		Jump to the next/previous plugin.
+	:write		Apply the updates listed under "# Update". Delete a
+			plugin's section first to skip it.
+	:quit		Cancel.
+
+Changing `version` in your vimrc does not touch the plugin on disk. Restart
+Vim and run `:MicroPackUpdate ++offline {name}` to switch.
+
+Your own work is never overwritten: a plugin with uncommitted changes, or
+on a local branch with unpushed commits, ends up under "# Error". This lets
+you develop a plugin right where micro.pack installed it.
+
+Branches are kept checked out as local branches that track the remote;
+tags and commits are checked out detached.
+
+Help tags are generated after every install and update. Applied updates
+are appended to the log file, see |micro.pack.Setup()|. Restart Vim to use
+the new code.
+
+==============================================================================
+9. Events                                                  *micro-pack-events*
+
+				*MicroPackChangedPre* *MicroPackChanged*
+|User| autocommands, fired for each plugin before and after it is installed,
+updated or removed. |g:micro_pack_event| holds:
+
+	kind	"install", "update" or "delete".
+	active	Added in this session.
+	spec	{name, src, version?, data?}
+	path	The plugin's directory.
+
+For example, to run a build step: >
+	autocmd User MicroPackChanged {
+	  var ev = g:micro_pack_event
+	  if ev.spec.name == 'markdown-preview.nvim' && ev.kind != 'delete'
+	    system($'cd {shellescape(ev.path)} && make')
+	  endif
+	}
+<Define it before |micro.pack.Add()| to also catch installs.
+
+==============================================================================
+10. Status window                                          *micro-pack-window*
+
+|:MicroPack| opens a popup with every plugin: loaded, not loaded (with its
+triggers), not installed, and inactive. While git runs, it shows the
+progress of each job instead.
+
+	U	Update all plugins.
+	X	Remove inactive plugins (asks first).
+	q <Esc>	Close.
+
+Other keys go to the editor as usual.
+
+Highlight groups (link them to change the colors):
+	MicroPackNormal  MicroPackBorder  MicroPackTitle  MicroPackSection
+	MicroPackOk  MicroPackRun  MicroPackDim  MicroPackErr  MicroPackKey
+In the update buffer:
+	MicroPackHeader  MicroPackPlugin  MicroPackLabel  MicroPackAdded
+	MicroPackRemoved  MicroPackTag
+
+==============================================================================
+11. Differences from vim.pack                            *micro-pack-vim.pack*
+
+- Installs run in the background after startup (vim.pack waits for them).
+- Lazy loading: `cmd`, `ft`, `event`, `keys`, `dependencies`, plus `init`
+  and `config`, as in lazy.nvim.
+- An update never stashes local changes and never moves a branch with
+  unpushed commits away from them; those plugins are reported instead.
+- Version ranges (vim.version.range()) are not supported: use a branch, a
+  tag or a commit.
+- Commands are |:MicroPackUpdate| and |:MicroPackDel| (Vim user commands
+  must start with an uppercase letter); events are User autocommands.
+- No pkg.json manifest and no LSP features in the update buffer: delete a
+  section to skip a plugin.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
