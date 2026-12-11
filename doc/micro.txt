@@ -1,0 +1,130 @@
+*micro.txt*	Small Vim9 modules in the spirit of mini.nvim
+
+==============================================================================
+CONTENTS						*micro.vim* *micro*
+
+  1. Setup ............................................ |micro-setup|
+  2. micro.pairs ...................................... |micro-pairs|
+  3. micro.surround ................................... |micro-surround|
+  4. micro.pick ....................................... |micro-pick|
+
+Requires Vim 9.1.
+
+==============================================================================
+1. SETUP						*micro-setup* *g:micro*
+
+Every module is off until it appears in |g:micro|. Set it in your vimrc,
+before plugins are loaded: >
+
+	vim9script
+	g:micro = {
+	  pairs: {},
+	  surround: {n_lines: 20},
+	  pick: {height: 15},
+	}
+<
+An empty dict enables a module with its defaults. Options are read from the
+same dict, so changing g:micro.pick.height later takes effect on the next
+:Pick.
+
+==============================================================================
+2. MICRO.PAIRS						*micro-pairs*
+
+Insert mode autopairs.
+
+	( [ {		insert the pair and put the cursor inside
+	) ] }		jump over the closing character if it is next
+	" ' `		jump over if next, otherwise insert the pair
+	<BS>		inside an empty pair, delete both characters
+	<CR>		inside brackets, put the closing bracket two lines
+			down and the cursor on an indented line in between
+
+A pair is not inserted after a backslash, and ' is not paired after a letter.
+When the completion menu is visible and an item is selected, <CR> accepts it.
+
+Options ~
+	mappings	(default true) set to false to map the keys yourself:
+			<Plug>(micro-pairs-()  <Plug>(micro-pairs-))  ...
+			<Plug>(micro-pairs-bs)  <Plug>(micro-pairs-cr)
+
+				*g:micropairs_disable* *b:micropairs_disable*
+Set g:micropairs_disable or b:micropairs_disable to true to turn the module
+off at runtime, globally or for one buffer.
+
+==============================================================================
+3. MICRO.SURROUND					*micro-surround*
+
+	sa{motion}{id}	add a surrounding around {motion}	*micro-sa*
+	{Visual}sa{id}	add a surrounding around the selection
+	sd{id}		delete the nearest surrounding		*micro-sd*
+	sr{old}{new}	replace a surrounding			*micro-sr*
+	sh{id}		highlight a surrounding briefly		*micro-sh*
+
+All of them can be repeated with |.|. The default mappings make a lone "s" do
+nothing; use "cl" for its old behaviour.
+
+Surrounding ids ~
+	( [ { <		with inner spaces when adding: ( x ); deleting
+			also removes the inner whitespace
+	) ] } >		without spaces: (x)
+	b		any of ( [ {, the innermost one (add: same as ")")
+	q		any of ' " `, the nearest one (add: same as '"')
+	t		HTML/XML tag; asks for the tag when adding
+	f		function call name(...); asks for the name when adding
+	?		asks for the left and right strings when adding
+	other		the same character on both sides
+
+A surrounding that covers the cursor is preferred; otherwise the next one
+after the cursor is used. Brackets are searched up to n_lines lines away,
+same-character pairs only on the current line.
+
+Options ~
+	mappings	(default true)	false to map <Plug>(micro-surround-add),
+					<Plug>(micro-surround-delete),
+					<Plug>(micro-surround-replace) and
+					<Plug>(micro-surround-highlight) yourself
+	n_lines		(default 20)	lines to search up and down
+	highlight_ms	(default 500)	how long sh highlights
+
+==============================================================================
+4. MICRO.PICK						*micro-pick* *:Pick*
+
+:Pick [files]		files under the current directory, listed in the
+			background with "rg --files" (or "find")
+:Pick buffers		listed buffers, most recently used first
+:Pick grep		live grep: the query is the pattern, results update
+			as you type (rg, or "grep -rnI")
+
+Keys in the picker ~
+	typing			filter (fuzzy) / change the grep pattern
+	<BS> <C-h>		delete a character
+	<C-w>			delete a word
+	<C-u>			clear the query
+	<C-n> <C-j> <Down>	next item
+	<C-p> <C-k> <Up>	previous item
+	<CR>			open
+	<C-x> <C-v> <C-t>	open in a split, vertical split, new tab
+	<C-q>			send grep results to the quickfix list
+	<Esc> <C-c>		close
+
+Mappings ~
+None by default. For example: >
+
+	nmap <leader>ff <Plug>(micro-pick-files)
+	nmap <leader>fb <Plug>(micro-pick-buffers)
+	nmap <leader>fw <Plug>(micro-pick-grep)
+<
+Options ~
+	height		(default 15)	number of result lines
+	width		(default 0.6)	fraction of the screen width
+	limit		(default 500)	maximum number of matches kept
+	ignore		(default: node_modules, .git, .cache, dist, build,
+			*.tmp, *.log)	regex of paths to skip, '' for none
+	interval	(default 50)	ms between redraws while loading
+	grep_delay	(default 150)	ms after the last key before grep runs
+
+Highlights ~
+	MicroPickMatch	matched characters (default: links to Special)
+	MicroPickPath	file:line in grep results (default: links to Directory)
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

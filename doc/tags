@@ -1,0 +1,15 @@
+:Pick	micro.txt	/*:Pick*
+b:micropairs_disable	micro.txt	/*b:micropairs_disable*
+g:micro	micro.txt	/*g:micro*
+g:micropairs_disable	micro.txt	/*g:micropairs_disable*
+micro	micro.txt	/*micro*
+micro-pairs	micro.txt	/*micro-pairs*
+micro-pick	micro.txt	/*micro-pick*
+micro-sa	micro.txt	/*micro-sa*
+micro-sd	micro.txt	/*micro-sd*
+micro-setup	micro.txt	/*micro-setup*
+micro-sh	micro.txt	/*micro-sh*
+micro-sr	micro.txt	/*micro-sr*
+micro-surround	micro.txt	/*micro-surround*
+micro.txt	micro.txt	/*micro.txt*
+micro.vim	micro.txt	/*micro.vim*
