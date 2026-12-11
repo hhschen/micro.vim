@@ -1,0 +1,25 @@
+vim9script
+# micro.vim/test/vimrc
+# vim -N -u path/to/micro.vim/test/vimrc
+
+const test_dir = expand('<sfile>:p:h')        # .../micro.vim/test
+const root = fnamemodify(test_dir, ':h')      # .../micro.vim
+const sandbox = test_dir .. '/.sandbox'       # test data
+
+$XDG_DATA_HOME = sandbox .. '/data'
+$XDG_STATE_HOME = sandbox .. '/state'
+&runtimepath = root .. ',' .. &runtimepath
+
+g:mapleader = ' '
+g:micro = {pairs: {}, surround: {}, pick: {}}
+
+import autoload 'micro/pack.vim'
+pack.Setup({lockfile: sandbox .. '/micro-pack-lock.json'})
+pack.Add([
+    'hhschen/micro.vim',
+    'tpope/vim-fugitive',
+    # {src: 'mbbill/undotree', cmd: 'UndotreeToggle'},
+])
+
+filetype plugin indent on
+syntax on
