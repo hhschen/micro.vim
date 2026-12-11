@@ -263,9 +263,7 @@ enddef
 
 def Finish()
   var failed = order->copy()->filter((_, n) => plugins[n].status == 'error')
-  if empty(failed)
-    echomsg 'micro.pack: done'
-  else
+  if !empty(failed)
     echohl ErrorMsg
     echomsg $'micro.pack: {len(failed)} failed: {join(failed, ", ")}  (:MicroPack for details)'
     echohl None
