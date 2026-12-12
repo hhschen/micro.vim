@@ -84,6 +84,20 @@ them and `:MicroPackDel` removes them.
 See `:help micro.vim` for the keys and options of each module, and
 `:help micro-pack` for the plugin manager.
 
+## Tests
+
+The tests run in a headless Vim and use only its built-in `assert_*()`
+functions:
+
+```sh
+test/run.sh                          # all tests
+TEST_FILTER=surround test/run.sh     # only tests whose name matches
+VIM=/path/to/vim test/run.sh         # another Vim binary
+```
+
+Tests live in `test/test_*.vim`; each `def g:Test_*()` is one test and starts
+in a fresh empty buffer. GitHub Actions runs them on every push and pull request.
+
 ## Acknowledgements
 
 - [mini.nvim](https://github.com/nvim-mini/mini.nvim)

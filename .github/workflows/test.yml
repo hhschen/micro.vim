@@ -1,0 +1,23 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # v9.1.0000: the oldest Vim micro.vim supports; stable: the latest release
+        vim: [v9.1.0000, stable]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: rhysd/action-setup-vim@v1
+        id: vim
+        with:
+          version: ${{ matrix.vim }}
+      - name: Run tests
+        run: VIM=${{ steps.vim.outputs.executable }} test/run.sh
