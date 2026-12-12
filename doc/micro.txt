@@ -20,7 +20,7 @@ before plugins are loaded: >
 	g:micro = {
 	  pairs: {},
 	  surround: {n_lines: 20},
-	  pick: {height: 15},
+	  pick: {height: 0.7, preview: true},
 	}
 <
 An empty dict enables a module with its defaults. Options are read from the
@@ -95,6 +95,18 @@ Options ~
 :Pick grep		live grep: the query is the pattern, results update
 			as you type (rg, or "grep -rnI")
 
+The results are shown on the left and a preview of the selected item on the
+right, with the filetype's syntax highlighting (no ftplugin is run):
+	files		the start of the file
+	buffers		the buffer's current text, unsaved changes included
+	grep		the matched line, scrolled to the middle and highlighted
+Binary and unreadable files are not previewed. The preview is left out when
+the picker is narrower than 80 columns; <Tab> shows or hides it.
+
+Grep results take one line each: surrounding blanks are dropped and runs of
+tabs and spaces become one space. Long lines are cut at the edge of the popup
+instead of wrapping.
+
 Keys in the picker ~
 	typing			filter (fuzzy) / change the grep pattern
 	<BS> <C-h>		delete a character
@@ -105,6 +117,7 @@ Keys in the picker ~
 	<CR>			open
 	<C-x> <C-v> <C-t>	open in a split, vertical split, new tab
 	<C-q>			send grep results to the quickfix list
+	<Tab>			show or hide the preview
 	<Esc> <C-c>		close
 
 Mappings ~
@@ -115,8 +128,12 @@ None by default. For example: >
 	nmap <leader>fw <Plug>(micro-pick-grep)
 <
 Options ~
-	height		(default 15)	number of result lines
-	width		(default 0.6)	fraction of the screen width
+	height		(default 0.7)	Float: fraction of the screen height;
+				Number: number of result lines (e.g. 15)
+	width		(default 0.8)	fraction of the screen width, results and
+				preview together
+	preview		(default true)	false to open without the preview
+	preview_width	(default 0.55)	preview's share of the width
 	limit		(default 500)	maximum number of matches kept
 	ignore		(default: node_modules, .git, .cache, dist, build,
 			*.tmp, *.log)	regex of paths to skip, '' for none
@@ -126,5 +143,7 @@ Options ~
 Highlights ~
 	MicroPickMatch	matched characters (default: links to Special)
 	MicroPickPath	file:line in grep results (default: links to Directory)
+	MicroPickPreviewLine
+			grep line in the preview (default: links to Visual)
 
  vim:tw=78:ts=8:noet:ft=help:norl:
