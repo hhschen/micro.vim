@@ -20,4 +20,4 @@ jobs:
         with:
           version: ${{ matrix.vim }}
       - name: Run tests
-        run: VIM=${{ steps.vim.outputs.executable }} test/run.sh
+        run: VIMPROG=${{ steps.vim.outputs.executable }} test/run.sh

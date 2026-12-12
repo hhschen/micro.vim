@@ -92,7 +92,7 @@ functions:
 ```sh
 test/run.sh                          # all tests
 TEST_FILTER=surround test/run.sh     # only tests whose name matches
-VIM=/path/to/vim test/run.sh         # another Vim binary
+VIMPROG=/path/to/vim test/run.sh     # another Vim binary
 ```
 
 Tests live in `test/test_*.vim`; each `def g:Test_*()` is one test and starts
