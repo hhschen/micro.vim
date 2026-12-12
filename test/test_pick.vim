@@ -191,3 +191,29 @@ def g:Test_pick_grep_one_line_and_preview()
     assert_equal([30], m[0].pos1)
   })
 enddef
+
+# Files that arrive out of order (find, not rg) are sorted at the end; the
+# selection stays on the first item unless the user moved it, and the
+# preview shows the selected item
+def g:Test_pick_unsorted_files_keep_first_selected()
+  WithFixture(() => {
+    const bin = tempname()
+    mkdir(bin, 'p')
+    writefile(['#!/bin/sh', 'for f in c.bin b.txt a.vim; do echo ./$f; /bin/sleep 0.05; done'],
+      bin .. '/find')
+    setfperm(bin .. '/find', 'rwxr-xr-x')
+    const save_path = $PATH
+    $PATH = bin   # no rg here, so :Pick files runs this find
+    try
+      PickFiles()
+      const ids = Popups()
+      assert_equal(1, line('.', ids.results), 'selection drifted from the first item')
+      assert_equal(' a.vim', getbufline(winbufnr(ids.results), 1)[0])
+      assert_match('a\.vim', popup_getoptions(ids.preview).title)
+      assert_equal('vim9script', PreviewLines()[0])
+    finally
+      $PATH = save_path
+      delete(bin, 'rf')
+    endtry
+  })
+enddef

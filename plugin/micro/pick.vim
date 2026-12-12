@@ -113,9 +113,10 @@ def Ignored(path: string): bool
 enddef
 
 # Recompute matches for the current query.
-# keep: try to keep the same item selected (used while items stream in)
+# keep: while items stream in, keep the same item selected, but only if the
+# user moved the selection; otherwise it stays on the first item
 def Filter(keep: bool = false)
-  const selected = keep && !empty(state.matches) ? state.matches[state.sel].text : ''
+  const selected = keep && state.moved && !empty(state.matches) ? state.matches[state.sel].text : ''
   if state.live || state.query == ''
     # Live sources are already filtered by the command itself
     state.matches = state.items[: Limit() - 1]
@@ -317,6 +318,7 @@ enddef
 
 # The query changed: refilter now, or for live sources rerun the command soon
 def QueryChanged()
+  state.moved = false
   if !state.live
     Filter()
     Render()
@@ -349,9 +351,11 @@ def KeyFilter(id: number, key: string): bool
     TogglePreview()
   elseif index(["\<C-n>", "\<C-j>", "\<Down>"], key) >= 0
     state.sel = n == 0 ? 0 : (state.sel + 1) % n
+    state.moved = true
     Render()
   elseif index(["\<C-p>", "\<C-k>", "\<Up>"], key) >= 0
     state.sel = n == 0 ? 0 : (state.sel - 1 + n) % n
+    state.moved = true
     Render()
   elseif key == "\<BS>" || key == "\<C-h>"
     state.query = strcharpart(state.query, 0, strcharlen(state.query) - 1)
@@ -518,7 +522,7 @@ def Start(title: string, items: list<dict<any>>, Callback: func(dict<any>, strin
   const live = type(get(opts, 'command', [])) == v:t_func
   state = {
     title: title, items: copy(items), callback: Callback,
-    query: '', matches: [], positions: [], sel: 0, offset: 0,
+    query: '', matches: [], positions: [], sel: 0, offset: 0, moved: false,
     pending: [], loading: false, truncated: false, gen: 0,
     live: live, command: get(opts, 'command', []),
     parse: get(opts, 'parse', (line) => ({text: line})),
