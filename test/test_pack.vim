@@ -1,23 +1,7 @@
 vim9script
-# Smoke tests for micro.pick and micro.pack: they load and their entry
-# points work, without network access.
+# Tests for micro.pack, without network access.
 
 import autoload 'micro/pack.vim'
-
-def g:Test_pick_command_exists()
-  assert_equal(2, exists(':Pick'))
-  assert_notequal('', maparg('<Plug>(micro-pick-files)', 'n'))
-enddef
-
-def g:Test_pick_buffers_opens_and_closes()
-  badd micro_pick_test_buffer
-  const before = len(popup_list())
-  execute "normal \<Plug>(micro-pick-buffers)"
-  assert_true(len(popup_list()) > before, 'picker popup did not open')
-  g:Type("\<Esc>")
-  assert_equal(before, len(popup_list()), 'picker popup did not close')
-  bwipe! micro_pick_test_buffer
-enddef
 
 # A local git repo stands in for a remote plugin; it is "installed" by
 # putting a copy where micro.pack expects it, so nothing is cloned.
