@@ -177,8 +177,10 @@ def DropIgnored(lines: list<string>): list<string>
     return lines
   endif
   if exists('*matchstrlist')
-    # One call in C; usually only a few lines match
-    const hits = matchstrlist(lines, pat)
+    # One call in C; usually only a few lines match. Called by name: a
+    # :def function naming a builtin that this Vim lacks (before 9.1.0009)
+    # does not compile at all, whatever exists() says.
+    const hits = call('matchstrlist', [lines, pat])
     for i in range(len(hits) - 1, 0, -1)
       remove(lines, hits[i].idx)
     endfor
