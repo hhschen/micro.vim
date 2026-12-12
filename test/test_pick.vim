@@ -78,6 +78,30 @@ def PickFiles()
   WaitFor(() => Title() =~ '(3/3)')
 enddef
 
+# Shown when filetype detection in the preview fails: runs the same steps
+# as the plugin in a fresh popup, without silent!, and reports what happened
+def DetectDiagnostics(): string
+  const id = popup_create(['vim9script'], {})
+  var err = ''
+  const save = &eventignore
+  &eventignore = 'FileType'
+  try
+    win_execute(id, 'setlocal filetype=')
+    win_execute(id, 'doautocmd filetypedetect BufRead a.vim')
+  catch
+    err = v:exception
+  finally
+    &eventignore = save
+  endtry
+  const ft = getbufvar(winbufnr(id), '&filetype')
+  popup_close(id)
+  return $'popup detect: ft="{ft}" err="{err}" v:errmsg="{v:errmsg}"; '
+    .. $'filetypedetect for *.vim: {exists("#filetypedetect#BufRead#*.vim")}; '
+    .. $'did_load_filetypes: {exists("g:did_load_filetypes")}; '
+    .. $'rg: {executable("rg")}; vim: {v:version}.{v:versionlong % 10000}; '
+    .. $'VIMRUNTIME: {$VIMRUNTIME}'
+enddef
+
 def g:Test_pick_command_exists()
   assert_equal(2, exists(':Pick'))
   assert_notequal('', maparg('<Plug>(micro-pick-files)', 'n'))
@@ -156,7 +180,7 @@ def g:Test_pick_preview_file_and_syntax()
       PickFiles()
       assert_match('a\.vim', popup_getoptions(Popups().preview).title)
       assert_equal('vim9script', PreviewLines()[0])
-      assert_equal('vim', getbufvar(winbufnr(Popups().preview), '&syntax'))
+      assert_equal('vim', getbufvar(winbufnr(Popups().preview), '&syntax'), DetectDiagnostics())
       g:Type("\<C-n>")
       assert_match('b\.txt', popup_getoptions(Popups().preview).title)
       assert_equal('line 1', PreviewLines()[0])
