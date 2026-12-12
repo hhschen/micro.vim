@@ -107,6 +107,27 @@ Grep results take one line each: surrounding blanks are dropped and runs of
 tabs and spaces become one space. Long lines are cut at the edge of the popup
 instead of wrapping.
 
+Files and buffers are sorted by how well they match; equal matches are in
+the order of their text. The list shows the best matches of all items, at
+most "limit" of them. With rg, files arrive sorted by path (rg --sort=path);
+with find they are sorted once all have arrived, if there are at most 50000
+(sorting more would stall Vim; they stay in the order find lists them).
+
+Large projects ~
+Matching never holds the keyboard for long: it runs on a timer, a few
+milliseconds at a time ("budget"), and typed keys come first. While it runs,
+the count in the title ends with "…" and the list fills in. A longer query
+searches only what the shorter one matched, and the last 32 queries keep
+their matches, so <BS> shows the earlier list at once. The output of the
+file and grep commands is read in blocks. The default ignore list is given
+to rg, find or grep, so Vim does no work per file; a regex set with "ignore"
+is checked by Vim on each path instead.
+
+The preview is drawn after the keys already typed, so holding <C-n> does
+not stall on it. Files over 1 MB are previewed from their first 64 KB, lines
+are cut at 1000 bytes, and a grep match deeper than line 2000 is previewed
+from the lines around it, with their line numbers.
+
 Keys in the picker ~
 	typing			filter (fuzzy) / change the grep pattern
 	<BS> <C-h>		delete a character
@@ -134,16 +155,23 @@ Options ~
 				preview together
 	preview		(default true)	false to open without the preview
 	preview_width	(default 0.55)	preview's share of the width
-	limit		(default 500)	maximum number of matches kept
-	ignore		(default: node_modules, .git, .cache, dist, build,
-			*.tmp, *.log)	regex of paths to skip, '' for none
-	interval	(default 50)	ms between redraws while loading
+	limit		(default 500)	number of best matches listed, and of
+				grep results
+	ignore		(default unset)	regex of paths to skip, checked by Vim;
+				'' for none. Unset: rg/find/grep skip
+				node_modules, .git, .cache, dist, build,
+				*.tmp and *.log themselves (faster)
+	interval	(default 50)	ms between redraws while results come in
 	grep_delay	(default 150)	ms after the last key before grep runs
+	budget		(default 8)	ms of matching between two looks at the
+				keyboard
 
 Highlights ~
 	MicroPickMatch	matched characters (default: links to Special)
 	MicroPickPath	file:line in grep results (default: links to Directory)
 	MicroPickPreviewLine
 			grep line in the preview (default: links to Visual)
+	MicroPickLineNr	line numbers of a preview that does not start at
+			line 1 (default: links to LineNr)
 
  vim:tw=78:ts=8:noet:ft=help:norl:

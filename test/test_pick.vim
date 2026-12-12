@@ -50,6 +50,12 @@ def WaitFor(Cond: func(): bool, ms = 3000)
   assert_true(Cond(), 'timed out waiting')
 enddef
 
+# Wait until the picker's timers are done: matching runs in slices and the
+# preview is drawn after the keys already typed
+def Settle()
+  WaitFor(() => empty(timer_info()))
+enddef
+
 # The picker's popups: {results: id, preview: id or 0}
 def Popups(): dict<number>
   var res = {results: 0, preview: 0}
@@ -76,6 +82,7 @@ enddef
 def PickFiles()
   execute "normal \<Plug>(micro-pick-files)"
   WaitFor(() => Title() =~ '(3/3)')
+  Settle()
 enddef
 
 # Shown when filetype detection in the preview fails: runs the same steps
@@ -148,6 +155,7 @@ def g:Test_pick_tab_toggles_preview()
     assert_equal(0, Popups().preview, 'preview still shown')
     assert_equal(160, popup_getpos(Popups().results).width, 'results did not widen')
     g:Type("\<Tab>")
+    Settle()
     assert_notequal(0, Popups().preview, 'preview not shown again')
     assert_equal(['vim9script', 'g:x = 1'], PreviewLines())
     g:Type("\<Esc>")
@@ -182,6 +190,7 @@ def g:Test_pick_preview_file_and_syntax()
       assert_equal('vim9script', PreviewLines()[0])
       assert_equal('vim', getbufvar(winbufnr(Popups().preview), '&syntax'), DetectDiagnostics())
       g:Type("\<C-n>")
+      Settle()
       assert_match('b\.txt', popup_getoptions(Popups().preview).title)
       assert_equal('line 1', PreviewLines()[0])
     finally
@@ -194,6 +203,7 @@ def g:Test_pick_preview_binary()
   WithFixture(() => {
     PickFiles()
     g:Type('c.bin')
+    Settle()
     assert_equal([' (binary file)'], PreviewLines())
   })
 enddef
@@ -203,6 +213,7 @@ def g:Test_pick_grep_one_line_and_preview()
     execute "normal \<Plug>(micro-pick-grep)"
     g:Type('bar')
     WaitFor(() => Title() =~ '(1)' && Title() !~ '…')
+    Settle()
     const ids = Popups()
     # Tabs and runs of spaces squeezed, surrounding blanks dropped
     assert_equal([' b.txt:30: foo bar baz'], getbufline(winbufnr(ids.results), 1, '$'))
@@ -239,5 +250,155 @@ def g:Test_pick_unsorted_files_keep_first_selected()
       $PATH = save_path
       delete(bin, 'rf')
     endtry
+  })
+enddef
+
+# The n best matches of q in list, as the picker orders them: by score, then
+# by text
+def Best(list: list<string>, q: string, n: number): list<string>
+  const [texts, _, scores] = matchfuzzypos(list, q)
+  return range(len(texts))
+    ->sort((a, b) => scores[a] != scores[b] ? scores[b] - scores[a] : texts[a] < texts[b] ? -1 : texts[a] > texts[b] ? 1 : 0)
+    ->mapnew((_, i) => texts[i])[: n - 1]
+enddef
+
+# Lines of the results popup, without the leading space
+def Results(): list<string>
+  return getbufline(winbufnr(Popups().results), 1, '$')->mapnew((_, l) => l[1 :])
+enddef
+
+# Run F with a fake `rg` first in $PATH that prints the lines of list (and
+# ignores its arguments), so the file list does not depend on the disk
+def WithFakeRg(list: list<string>, F: func())
+  const bin = tempname()
+  mkdir(bin, 'p')
+  writefile(list, bin .. '/list')
+  writefile(['#!/bin/sh', $'exec /bin/cat {bin}/list'], bin .. '/rg')
+  setfperm(bin .. '/rg', 'rwxr-xr-x')
+  const save_path = $PATH
+  $PATH = bin .. ':' .. $PATH
+  try
+    F()
+  finally
+    $PATH = save_path
+    delete(bin, 'rf')
+  endtry
+enddef
+
+# The best matches of the whole list are shown, not the best of the first
+# `limit` matches found (which is what matchfuzzy()'s own limit gives)
+def g:Test_pick_best_match_late_in_list()
+  WithFixture(() => {
+    g:micro.pick.limit = 2
+    g:micro.pick.preview = false
+    var list = range(50)->mapnew((_, i) => $'a/x/b/x/c/{i}.txt')
+    list->add('zz/abc.txt')
+    WithFakeRg(list, () => {
+      execute "normal \<Plug>(micro-pick-files)"
+      WaitFor(() => Title() =~ '(51/51)')
+      g:Type('abc')
+      Settle()
+      assert_equal('zz/abc.txt', Results()[0])
+      assert_equal(2, len(Results()))
+      assert_match('(51/51) > abc', Title())
+    })
+  })
+enddef
+
+# Typing a query one key at a time, all at once, or coming back to it with
+# <BS> gives the same result (a longer query searches the shorter one's matches)
+def g:Test_pick_narrowing_and_cache_agree()
+  WithFixture(() => {
+    g:micro.pick.preview = false
+    const list = range(3000)->mapnew((i, _) => $'dir{i % 37}/sub{i % 11}/file{i}.{["c", "h", "vim"][i % 3]}')
+    WithFakeRg(list, () => {
+      execute "normal \<Plug>(micro-pick-files)"
+      WaitFor(() => Title() =~ '(3000/3000)')
+      const expected = Best(list, 'd1s2', Height())
+      for ch in ['d', '1', 's', '2']
+        g:Type(ch)
+        Settle()
+      endfor
+      assert_equal(expected, Results(), 'one key at a time')
+      g:Type("\<C-u>d1s2")
+      Settle()
+      assert_equal(expected, Results(), 'all at once')
+      g:Type("\<BS>\<BS>")
+      Settle()
+      assert_equal(Best(list, 'd1', Height()), Results(), 'after <BS>')
+      g:Type('s2')
+      Settle()
+      assert_equal(expected, Results(), 'typed again')
+    })
+  })
+enddef
+
+def Height(): number
+  return popup_getpos(Popups().results).core_height
+enddef
+
+# With a long list, matching never holds the keyboard for long, and the
+# result is still exactly the best matches of the whole list
+def g:Test_pick_large_list_stays_responsive()
+  WithFixture(() => {
+    g:micro.pick.preview = false
+    const list = range(50000)->mapnew((i, _) => $'src{i % 97}/mod{i % 13}/name{i}_{i % 7}.txt')
+    WithFakeRg(list, () => {
+      execute "normal \<Plug>(micro-pick-files)"
+      WaitFor(() => Title() =~ '(50000/50000)', 10000)
+      var slowest = 0.0
+      for ch in ['s', '1', 'm', '3', 'n']
+        const start = reltime()
+        g:Type(ch)
+        const ms = reltimefloat(reltime(start)) * 1000
+      if ms > slowest
+        slowest = ms
+      endif
+      endfor
+      # A whole pass over 50000 items takes far longer than this
+      assert_true(slowest < 20, $'a key took {slowest} ms')
+      WaitFor(() => Title() !~ '…', 10000)
+      Settle()
+      assert_equal(Best(list, 's1m3n', Height()), Results())
+      assert_match($'({len(matchfuzzy(list, "s1m3n"))}/50000)', Title())
+    })
+  })
+enddef
+
+# Default ignores go to the command; a custom ignore regex is applied in Vim
+def g:Test_pick_ignore()
+  WithFixture(() => {
+    mkdir('node_modules/x', 'p')
+    writefile([], 'node_modules/x/skip.js')
+    writefile([], 'keep.log')
+    PickFiles()
+    assert_equal(-1, index(Results(), 'node_modules/x/skip.js'))
+    assert_equal(-1, index(Results(), 'keep.log'))
+    g:Type("\<Esc>")
+    g:micro.pick.ignore = '\.bin$'
+    execute "normal \<Plug>(micro-pick-files)"
+    WaitFor(() => Title() !~ '…')
+    Settle()
+    assert_equal(['a.vim', 'b.txt', 'keep.log', 'node_modules/x/skip.js'], Results())
+  })
+enddef
+
+# A grep match deep in a big file is previewed from the lines around it,
+# numbered as in the file
+def g:Test_pick_grep_deep_line_preview()
+  WithFixture(() => {
+    writefile(range(1, 9000)->mapnew((_, n) => n == 5000 ? 'needle here' : $'line {n}'), 'big.txt')
+    execute "normal \<Plug>(micro-pick-grep)"
+    g:Type('needle')
+    WaitFor(() => Title() =~ '(1)' && Title() !~ '…')
+    Settle()
+    const pid = Popups().preview
+    const lines = PreviewLines()
+    assert_true(len(lines) < 100, $'{len(lines)} lines in the preview')
+    const row = index(lines, 'needle here') + 1
+    assert_true(row > 0)
+    assert_equal([row], getmatches(pid)[0].pos1)
+    const nr = prop_list(row, {bufnr: winbufnr(pid)})
+    assert_equal('5000 ', nr[0].text)
   })
 enddef
