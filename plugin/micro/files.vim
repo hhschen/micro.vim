@@ -707,7 +707,9 @@ if get(config, 'netrw', true)
   g:loaded_netrw = 1
   g:loaded_netrwPlugin = 1
   # netrw may already be loaded (e.g. sourced before micro.vim)
-  silent! autocmd! FileExplorer
+  if exists('#FileExplorer')
+    autocmd! FileExplorer
+  endif
   augroup MicroFilesNetrw
     autocmd!
     autocmd BufEnter * ++nested OnBufEnter()
