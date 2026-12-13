@@ -1,3 +1,4 @@
+:Files	micro.txt	/*:Files*
 :MicroPack	micro-pack.txt	/*:MicroPack*
 :MicroPackDel	micro-pack.txt	/*:MicroPackDel*
 :MicroPackUpdate	micro-pack.txt	/*:MicroPackUpdate*
@@ -8,6 +9,7 @@ b:micropairs_disable	micro.txt	/*b:micropairs_disable*
 g:micro	micro.txt	/*g:micro*
 g:micropairs_disable	micro.txt	/*g:micropairs_disable*
 micro	micro.txt	/*micro*
+micro-files	micro.txt	/*micro-files*
 micro-pack	micro-pack.txt	/*micro-pack*
 micro-pack-commands	micro-pack.txt	/*micro-pack-commands*
 micro-pack-events	micro-pack.txt	/*micro-pack-events*

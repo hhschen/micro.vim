@@ -11,7 +11,7 @@ $XDG_STATE_HOME = sandbox .. '/state'
 &runtimepath = root .. ',' .. &runtimepath
 
 g:mapleader = ' '
-g:micro = {pairs: {}, surround: {}, pick: {}}
+g:micro = {pairs: {}, surround: {}, pick: {}, files: {}}
 
 import autoload 'micro/pack.vim'
 pack.Setup({lockfile: sandbox .. '/micro-pack-lock.json'})

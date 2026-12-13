@@ -5,12 +5,13 @@ Each module is one file and does nothing until you enable it.
 
 ## Modules
 
-- **micro.pairs** — autopairs for brackets and quotes in Insert mode.
-- **micro.surround** — add, delete and replace surroundings like `()`, quotes and tags.
-- **micro.pick** — fuzzy picker in a popup for files, buffers and live grep.
-- **micro.pack** *(experimental)* — plugin manager modelled on Neovim's
-  `vim.pack`: parallel installs, a lockfile, updates you review before
-  applying them, and lazy loading in the style of lazy.nvim.
+| Module | Description |
+| --- | --- |
+| micro.pairs | Autopairs |
+| micro.surround | Surround actions |
+| micro.pick | Fuzzy picker for files, buffers and grep |
+| micro.files | Edit directories like a buffer |
+| micro.pack *(experimental)* | Plugin manager |
 
 Requires *Vim >= 9.1*.
 
@@ -65,6 +66,7 @@ g:micro = {
   pairs: {},
   surround: {},
   pick: {},
+  files: {},
 }
 ```
 

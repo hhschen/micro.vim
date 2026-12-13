@@ -7,6 +7,7 @@ CONTENTS						*micro.vim* *micro*
   2. micro.pairs ...................................... |micro-pairs|
   3. micro.surround ................................... |micro-surround|
   4. micro.pick ....................................... |micro-pick|
+  5. micro.files ...................................... |micro-files|
 
 Requires Vim 9.1.
 
@@ -21,6 +22,7 @@ before plugins are loaded: >
 	  pairs: {},
 	  surround: {n_lines: 20},
 	  pick: {height: 0.7, preview: true},
+	  files: {},
 	}
 <
 An empty dict enables a module with its defaults. Options are read from the
@@ -173,5 +175,95 @@ Highlights ~
 			grep line in the preview (default: links to Visual)
 	MicroPickLineNr	line numbers of a preview that does not start at
 			line 1 (default: links to LineNr)
+
+==============================================================================
+5. MICRO.FILES						*micro-files* *:Files*
+
+Edit a directory like a buffer, then write it to apply the changes to the
+file system: the idea of oil.nvim, kept to file operations. In a sidebar on
+the left or in any window.
+
+:Files [dir]		open the sidebar, or close it when it is open. It
+			opens at the directory of the current file, with the
+			file under the cursor, or at the current directory.
+			With [dir]: show [dir] in the sidebar.
+
+Editing a directory (`vim .`, `:edit {dir}`) opens it with micro.files in
+that window instead of netrw. Set "netrw" to false to keep netrw.
+
+Each line is an entry; directories end with "/". Edit the lines with any
+Vim command:
+	rename		change a name; a path moves the entry, e.g.
+			"../x.txt" or "sub/x.txt"
+	create		add a line: "name" is a file, "name/" a directory,
+			"a/b/c.txt" also makes the directories in between
+	delete		delete the line
+	copy		yank the line and put it: in the same directory (under
+			a new name) or in another one
+	move		delete the line and put it in another directory
+
+Nothing changes on disk until |:w|. It lists the operations (CREATE, DELETE,
+MOVE, COPY) in a popup and does them on "y" or <CR>; any other key leaves
+the buffer as it is. Edits in several directories are kept while you move
+between them and applied together by one :w. |u| undoes an edit and |:e!|
+drops the edits of a directory.
+
+Every line starts with an id, hidden by 'conceallevel' (e.g. "/000012 a.txt"):
+it is how micro.files knows which entry a line is, so a yanked line is a copy
+of its entry and a line you type is a new one. The cursor is kept out of it.
+
+The operations run in an order that works: a name freed by a delete or a
+move can be reused, files are moved out of a directory before it is
+deleted, and changes inside a directory are made before it is renamed. A
+change that cannot be done, like two entries with the same name, or a name
+that exists on disk (a dotfile that is hidden too), is reported and nothing
+is changed. Deleting is permanent (no trash), and directories are deleted
+with everything in them. Buffers of moved or renamed files keep their old
+name.
+
+Keys in a directory buffer ~
+Named as in the "mappings" option:
+	go_in		<CR>	open the directory or file; from the sidebar,
+				a file opens in the window you came from
+	go_in_plus	l	the same, and close the sidebar after opening
+				a file
+	go_out		-	parent directory
+	go_out_plus	h	parent directory (the same as go_out)
+	vsplit		<C-s>	open in a vertical split
+	tab		<C-t>	open in a new tab
+	toggle_hidden	g.	show or hide dotfiles (with no edits pending)
+	show_help	g?	show the keys
+	close		q	close the sidebar
+
+As h and l are taken, move inside a name with other motions (w, b, e, f,
+0 and $), or change them: >
+
+	g:micro = {files: {mappings: {go_in_plus: 'L', go_out_plus: ''}}}
+<
+A key set to '' is not mapped; "mappings: false" maps none of them. Each one
+is also <Plug>(micro-files-{name}) with "-" for "_", e.g.
+<Plug>(micro-files-go-in-plus), to map in a FileType microfiles
+autocommand.
+
+Mappings ~
+None outside the directory buffers by default. For example: >
+
+	nmap <leader>e <Plug>(micro-files)
+	nmap - <Plug>(micro-files-parent)
+<
+<Plug>(micro-files) toggles the sidebar, <Plug>(micro-files-parent) shows
+the directory of the current file (or the parent, in a directory buffer).
+
+Options ~
+	width		(default 30)	sidebar width in columns
+	hidden		(default false)	show dotfiles
+	confirm		(default true)	false applies :w without asking
+	netrw		(default true)	edit directories with micro.files
+				instead of netrw
+	mappings	(default {})	keys to change, see above; false for
+				none
+
+Highlights ~
+	MicroFilesDir	directories (default: links to Directory)
 
  vim:tw=78:ts=8:noet:ft=help:norl:
