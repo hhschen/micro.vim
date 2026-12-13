@@ -11,8 +11,6 @@ $XDG_STATE_HOME = sandbox .. '/state'
 &runtimepath = root .. ',' .. &runtimepath
 
 g:mapleader = ' '
-g:micro = {pairs: {}, surround: {}, pick: {}, files: {}}
-
 import autoload 'micro/pack.vim'
 pack.Setup({lockfile: sandbox .. '/micro-pack-lock.json'})
 pack.Add([
@@ -20,6 +18,9 @@ pack.Add([
     'tpope/vim-fugitive',
     # {src: 'mbbill/undotree', cmd: 'UndotreeToggle'},
 ])
+
+# Plugin settings may come after micro.vim is added
+g:micro = {pairs: {}, surround: {}, pick: {}, files: {}}
 
 filetype plugin indent on
 syntax on

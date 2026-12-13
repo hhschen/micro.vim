@@ -14,8 +14,7 @@ Requires Vim 9.1.
 ==============================================================================
 1. SETUP						*micro-setup* *g:micro*
 
-Every module is off until it appears in |g:micro|. Set it in your vimrc,
-before plugins are loaded: >
+Every module is off until it appears in |g:micro|. Set it in your vimrc: >
 
 	vim9script
 	g:micro = {
@@ -28,6 +27,17 @@ before plugins are loaded: >
 An empty dict enables a module with its defaults. Options are read from the
 same dict, so changing g:micro.pick.height later takes effect on the next
 :Pick.
+
+g:micro can go anywhere in the vimrc, also after |:packadd| or
+micro-pack's Add() has added micro.vim: Vim sources the plugin/ files only
+once the vimrc has finished (|load-plugins|), and a module that :packadd
+sourced earlier, before it was in g:micro, is sourced again then.
+
+To enable a module after Vim has started, add it to g:micro and source its
+file: >
+
+	g:micro.surround = {}
+	runtime plugin/micro/surround.vim
 
 ==============================================================================
 2. MICRO.PAIRS						*micro-pairs*

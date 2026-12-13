@@ -42,6 +42,8 @@ pack.Add([
   # your other plugins
 ])
 
+g:micro = {pairs: {}, pick: {}}   # see Setup
+
 filetype plugin indent on
 syntax on
 ```
@@ -56,18 +58,11 @@ Then generate the help tags once: `:helptags ALL`.
 
 ## Setup
 
-Enable modules by putting them in `g:micro` in your vimrc, before micro.vim
-is loaded. An empty dict enables a module with its defaults; leave a module
-out to keep it off.
+Turn modules on in `g:micro`, anywhere in your vimrc. `{}` uses the defaults;
+a module left out stays off.
 
 ```vim
-vim9script
-g:micro = {
-  pairs: {},
-  surround: {},
-  pick: {},
-  files: {},
-}
+g:micro = {pairs: {}, surround: {}, pick: {}, files: {}}
 ```
 
 micro.pack is not part of `g:micro`: you use it by importing it, as above.
