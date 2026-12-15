@@ -20,7 +20,7 @@ pack.Add([
 ])
 
 # Plugin settings may come after micro.vim is added
-g:micro = {pairs: {}, surround: {}, pick: {}, files: {}}
+g:micro = {pairs: {}, surround: {}, pick: {}, files: {}, misc: {auto_root: true, restore_cursor: true, termbg_sync: true, sudo_write: true}}
 
 filetype plugin indent on
 syntax on

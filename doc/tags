@@ -10,6 +10,11 @@ g:micro	micro.txt	/*g:micro*
 g:micropairs_disable	micro.txt	/*g:micropairs_disable*
 micro	micro.txt	/*micro*
 micro-files	micro.txt	/*micro-files*
+micro-misc	micro.txt	/*micro-misc*
+micro-misc-auto-root	micro.txt	/*micro-misc-auto-root*
+micro-misc-restore-cursor	micro.txt	/*micro-misc-restore-cursor*
+micro-misc-sudo-write	micro.txt	/*micro-misc-sudo-write*
+micro-misc-termbg-sync	micro.txt	/*micro-misc-termbg-sync*
 micro-pack	micro-pack.txt	/*micro-pack*
 micro-pack-commands	micro-pack.txt	/*micro-pack-commands*
 micro-pack-events	micro-pack.txt	/*micro-pack-events*

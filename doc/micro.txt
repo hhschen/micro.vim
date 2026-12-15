@@ -8,6 +8,7 @@ CONTENTS						*micro.vim* *micro*
   3. micro.surround ................................... |micro-surround|
   4. micro.pick ....................................... |micro-pick|
   5. micro.files ...................................... |micro-files|
+  6. micro.misc ....................................... |micro-misc|
 
 Requires Vim 9.1.
 
@@ -22,6 +23,7 @@ Every module is off until it appears in |g:micro|. Set it in your vimrc: >
 	  surround: {n_lines: 20},
 	  pick: {height: 0.7, preview: true},
 	  files: {},
+	  misc: {auto_root: true, restore_cursor: true},
 	}
 <
 An empty dict enables a module with its defaults. Options are read from the
@@ -275,5 +277,66 @@ Options ~
 
 Highlights ~
 	MicroFilesDir	directories (default: links to Directory)
+
+==============================================================================
+6. MICRO.MISC						*micro-misc*
+
+Small things that need no module of their own, taken from mini.misc where
+they are useful in Vim. Each one is an option, and all are off by default: >
+
+	g:micro = {misc: {auto_root: true, restore_cursor: true}}
+<
+Options ~
+
+	auto_root	true or a list of names		*micro-misc-auto-root*
+		When a buffer is entered, |:cd| to its project root: the
+		nearest directory at or above the file that has one of the
+		names in it, default [".git", "Makefile"]. Names may have
+		wildcards: ['.git', '*.sln']. Nothing changes when there is
+		none. Roots are remembered per directory until Vim exits.
+		Sets 'noautochdir'. Not for special buffers ('buftype');
+		set b:microautoroot_disable to true to skip a buffer.
+
+	restore_cursor	true or a dict		*micro-misc-restore-cursor*
+		When a file is opened, put the cursor where it was when the
+		file was last closed (the |'quote| mark, from the |viminfo|
+		file) and open the folds there. Not when the cursor was put
+		elsewhere already (vim +10 file). The dict can set:
+		    center		(default true) center the line
+		    ignore_filetype	(default ['gitcommit', 'gitrebase'])
+
+	termbg_sync	true			*micro-misc-termbg-sync*
+		In a terminal, set the terminal's background colour to the
+		background of |hl-Normal| (OSC 11), so no border of another
+		colour shows around Vim; again after every |:colorscheme|.
+		When Vim exits or is suspended, the colour Vim found at
+		startup (|v:termrbgresp|) is set back, or the terminal's
+		default (OSC 111). Needs 'termguicolors', or a Normal
+		ctermbg from 16 to 255.
+
+	sudo_write	true or a command	*micro-misc-sudo-write*
+		Write files you have no permission to write, such as
+		/etc/hosts, with sudo: edit and |:w| as usual, and sudo asks
+		for your password in the terminal. A string is the command
+		to use instead of sudo, e.g. 'doas'.
+
+		It applies to a buffer whose file you cannot write (or, for
+		a new file, whose directory you cannot write) when it is
+		opened. Such a buffer gets:
+		- 'noreadonly', so there is no |W10| warning on the first
+		  change
+		- a |BufWriteCmd| that writes the buffer to a temporary file
+		  (as Vim writes it: 'fileformat', 'fileencoding' ...) and
+		  copies that with "sudo tee", so the file keeps its owner
+		  and permissions; then the buffer is read again (undo is
+		  kept), so no "file changed" warning follows. |BufWritePre|
+		  and |BufWritePost| autocommands still run.
+		- a command-line <CR> mapping that turns a plain :w,
+		  :update, :wq or :x into its ! form, and ZZ the same. Vim
+		  refuses to write a file you cannot write (|E45|, |E505|)
+		  before any autocommand can run; only the ! gets past it.
+		  Other command lines are left as they are.
+		In the GUI there is no terminal to ask in: it works when
+		sudo needs no password (or $SUDO_ASKPASS is set up for it).
 
  vim:tw=78:ts=8:noet:ft=help:norl:

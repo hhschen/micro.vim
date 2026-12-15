@@ -11,6 +11,7 @@ Each module is one file and does nothing until you enable it.
 | micro.surround | Surround actions |
 | micro.pick | Fuzzy picker for files, buffers and grep |
 | micro.files | Edit directories like a buffer |
+| micro.misc | Project root, restore cursor, terminal background, sudo write |
 | micro.pack *(experimental)* | Plugin manager |
 
 Requires *Vim >= 9.1*.
@@ -62,7 +63,7 @@ Turn modules on in `g:micro`, anywhere in your vimrc. `{}` uses the defaults;
 a module left out stays off.
 
 ```vim
-g:micro = {pairs: {}, surround: {}, pick: {}, files: {}}
+g:micro = {pairs: {}, surround: {}, pick: {}, files: {}, misc: {}}
 ```
 
 micro.pack is not part of `g:micro`: you use it by importing it, as above.
