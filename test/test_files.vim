@@ -171,6 +171,35 @@ def g:Test_files_sidebar_toggles_and_opens_beside()
   })
 enddef
 
+# With 'nohidden' a modified file is hidden, not E37 (as with 'hidden')
+def g:Test_files_modified_file_is_hidden()
+  WithFixture(() => {
+    const save_hidden = &hidden
+    set nohidden
+    try
+      execute 'edit' fnameescape(root .. '/b.txt')
+      setline(1, 'changed')
+      Files
+      Go('a.txt')
+      g:Type("\<CR>")
+      assert_equal(root .. '/a.txt', expand('%:p'))
+      execute 'edit' fnameescape(root .. '/sub/c.txt')
+      setline(1, 'changed')
+      execute "normal \<Plug>(micro-files-parent)"
+      assert_equal('c.txt', Current())
+      assert_true(getbufvar(root .. '/b.txt', '&modified'), 'b.txt edit lost')
+      assert_true(getbufvar(root .. '/sub/c.txt', '&modified'), 'c.txt edit lost')
+    finally
+      &hidden = save_hidden
+      for f in ['/b.txt', '/sub/c.txt']
+        if bufnr(root .. f) > 0
+          execute 'bwipeout!' bufnr(root .. f)
+        endif
+      endfor
+    endtry
+  })
+enddef
+
 def g:Test_files_sidebar_q_closes()
   WithFixture(() => {
     Files

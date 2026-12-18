@@ -228,7 +228,8 @@ enddef
 
 # Show directory dir in this window, with the cursor on the entry named select
 def Edit(dir: string, select = '')
-  execute 'keepalt edit' fnameescape(BufName(dir))
+  # hide: a modified buffer stays loaded in the background, as with 'hidden'
+  execute 'keepalt hide edit' fnameescape(BufName(dir))
   const n = FindLine(bufnr(), select)
   PlaceCursor(win_getid(), n > 0 ? n : line('.'))
 enddef
@@ -587,7 +588,8 @@ def Open(cmd: string, plus = false)
       win_execute(side, 'close')
     endif
   endif
-  execute cmd fnameescape(Short(e.path))
+  # :edit hides a modified buffer instead of giving E37, as with 'hidden'
+  execute (cmd == 'edit' ? 'hide ' : '') .. cmd fnameescape(Short(e.path))
 enddef
 
 def Parent()
