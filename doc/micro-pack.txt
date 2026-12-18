@@ -84,8 +84,26 @@ Lazy loading, see |micro-pack-lazy|:
 			plugin that needs it.
 
 A `config` function that uses something from the plugin's "plugin/"
-directory (a command, a mapping) does not find it during startup: Vim
-sources "plugin/" files only after the vimrc. Autoload functions work.
+directory (a command, a mapping) does not find it when pack.Add() runs in
+the vimrc: Vim sources "plugin/" files only after the vimrc. Autoload
+functions work.
+
+pack.Add() can be called any number of times, so the specs may be split
+into files, one per plugin, in "~/.vim/after/plugin/": >
+	" ~/.vim/after/plugin/lsp.vim
+	vim9script
+	import autoload 'micro/pack.vim'
+	pack.Add([{src: 'yegappan/lsp', ft: ['c', 'cpp'], config: () => {
+	  g:LspAddServer([...])
+	}}])
+<These files are sourced after the vimrc and the plugins, but before the
+files given on the command line are read, so `ft`, `event` and VeryLazy
+triggers still fire for them. Plugins that are not lazy are loaded right
+away (with their "plugin/" files). Missing plugins of all files are
+installed together, after one prompt. Two things stay in the vimrc: the
+bootstrap of micro.vim itself and |g:micro|, because micro.vim's own
+modules are set up before "after/plugin/" is sourced. The files are
+sourced in alphabetical order.
 
 Vim9 lambdas with a {} body must span several lines: >
 	{src: 'x/y', config: () => {

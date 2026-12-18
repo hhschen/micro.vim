@@ -462,7 +462,7 @@ def Process(name: string): bool
       SourceFtdetect(p)
       SetupTriggers(p)
     else
-      SafeLoad(name, has('vim_starting') == 1)
+      SafeLoad(name, InVimrc())
     endif
   else
     if p.lazy
@@ -476,6 +476,14 @@ def Process(name: string): bool
 enddef
 
 # ------------------------------------------------------------------ loading
+
+# True while the vimrc runs: Vim sources the plugin/ files of everything on
+# 'runtimepath' after it (load-plugins). Add() called later during startup,
+# e.g. from after/plugin/ or from another plugin, must load plugins itself.
+def InVimrc(): bool
+  return has('vim_starting') == 1
+    && empty(getscriptinfo({name: '[/\\]plugin[/\\]'}))
+enddef
 
 def LoadOne(name: string, startup: bool = false)
   var p = plugins[name]
