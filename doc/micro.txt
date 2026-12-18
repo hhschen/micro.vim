@@ -1,8 +1,8 @@
 *micro.txt*	Small Vim9 modules in the spirit of mini.nvim
-
+ 
 ==============================================================================
 CONTENTS						*micro.vim* *micro*
-
+ 
   1. Setup ............................................ |micro-setup|
   2. micro.pairs ...................................... |micro-pairs|
   3. micro.surround ................................... |micro-surround|
@@ -10,14 +10,14 @@ CONTENTS						*micro.vim* *micro*
   5. micro.files ...................................... |micro-files|
   6. micro.misc ....................................... |micro-misc|
   7. micro.cmp ........................................ |micro-cmp|
-
+ 
 Requires Vim 9.1.
-
+ 
 ==============================================================================
 1. SETUP						*micro-setup* *g:micro*
-
+ 
 Every module is off until it appears in |g:micro|. Set it in your vimrc: >
-
+ 
 	vim9script
 	g:micro = {
 	  pairs: {},
@@ -31,54 +31,54 @@ Every module is off until it appears in |g:micro|. Set it in your vimrc: >
 An empty dict enables a module with its defaults. Options are read from the
 same dict, so changing g:micro.pick.height later takes effect on the next
 :Pick.
-
+ 
 g:micro can go anywhere in the vimrc, also after |:packadd| or
 micro-pack's Add() has added micro.vim: Vim sources the plugin/ files only
 once the vimrc has finished (|load-plugins|), and a module that :packadd
 sourced earlier, before it was in g:micro, is sourced again then.
-
+ 
 To enable a module after Vim has started, add it to g:micro and source its
 file: >
-
+ 
 	g:micro.surround = {}
 	runtime plugin/micro/surround.vim
-
+ 
 ==============================================================================
 2. MICRO.PAIRS						*micro-pairs*
-
+ 
 Insert mode autopairs.
-
+ 
 	( [ {		insert the pair and put the cursor inside
 	) ] }		jump over the closing character if it is next
 	" ' `		jump over if next, otherwise insert the pair
 	<BS>		inside an empty pair, delete both characters
 	<CR>		inside brackets, put the closing bracket two lines
 			down and the cursor on an indented line in between
-
+ 
 A pair is not inserted after a backslash, and ' is not paired after a letter.
 When the completion menu is visible and an item is selected, <CR> accepts it.
-
+ 
 Options ~
 	mappings	(default true) set to false to map the keys yourself:
 			<Plug>(micro-pairs-()  <Plug>(micro-pairs-))  ...
 			<Plug>(micro-pairs-bs)  <Plug>(micro-pairs-cr)
-
+ 
 				*g:micropairs_disable* *b:micropairs_disable*
 Set g:micropairs_disable or b:micropairs_disable to true to turn the module
 off at runtime, globally or for one buffer.
-
+ 
 ==============================================================================
 3. MICRO.SURROUND					*micro-surround*
-
+ 
 	sa{motion}{id}	add a surrounding around {motion}	*micro-sa*
 	{Visual}sa{id}	add a surrounding around the selection
 	sd{id}		delete the nearest surrounding		*micro-sd*
 	sr{old}{new}	replace a surrounding			*micro-sr*
 	sh{id}		highlight a surrounding briefly		*micro-sh*
-
+ 
 All of them can be repeated with |.|. The default mappings make a lone "s" do
 nothing; use "cl" for its old behaviour.
-
+ 
 Surrounding ids ~
 	( [ { <		with inner spaces when adding: ( x ); deleting
 			also removes the inner whitespace
@@ -89,11 +89,11 @@ Surrounding ids ~
 	f		function call name(...); asks for the name when adding
 	?		asks for the left and right strings when adding
 	other		the same character on both sides
-
+ 
 A surrounding that covers the cursor is preferred; otherwise the next one
 after the cursor is used. Brackets are searched up to n_lines lines away,
 same-character pairs only on the current line.
-
+ 
 Options ~
 	mappings	(default true)	false to map <Plug>(micro-surround-add),
 					<Plug>(micro-surround-delete),
@@ -101,16 +101,16 @@ Options ~
 					<Plug>(micro-surround-highlight) yourself
 	n_lines		(default 20)	lines to search up and down
 	highlight_ms	(default 500)	how long sh highlights
-
+ 
 ==============================================================================
 4. MICRO.PICK						*micro-pick* *:Pick*
-
+ 
 :Pick [files]		files under the current directory, listed in the
 			background with "rg --files" (or "find")
 :Pick buffers		listed buffers, most recently used first
 :Pick grep		live grep: the query is the pattern, results update
 			as you type (rg, or "grep -rnI")
-
+ 
 The results are shown on the left and a preview of the selected item on the
 right, with the filetype's syntax highlighting (no ftplugin is run):
 	files		the start of the file
@@ -118,17 +118,17 @@ right, with the filetype's syntax highlighting (no ftplugin is run):
 	grep		the matched line, scrolled to the middle and highlighted
 Binary and unreadable files are not previewed. The preview is left out when
 the picker is narrower than 80 columns; <Tab> shows or hides it.
-
+ 
 Grep results take one line each: surrounding blanks are dropped and runs of
 tabs and spaces become one space. Long lines are cut at the edge of the popup
 instead of wrapping.
-
+ 
 Files and buffers are sorted by how well they match; equal matches are in
 the order of their text. The list shows the best matches of all items, at
 most "limit" of them. With rg, files arrive sorted by path (rg --sort=path);
 with find they are sorted once all have arrived, if there are at most 50000
 (sorting more would stall Vim; they stay in the order find lists them).
-
+ 
 Large projects ~
 Matching never holds the keyboard for long: it runs on a timer, a few
 milliseconds at a time ("budget"), and typed keys come first. While it runs,
@@ -138,12 +138,12 @@ their matches, so <BS> shows the earlier list at once. The output of the
 file and grep commands is read in blocks. The default ignore list is given
 to rg, find or grep, so Vim does no work per file; a regex set with "ignore"
 is checked by Vim on each path instead.
-
+ 
 The preview is drawn after the keys already typed, so holding <C-n> does
 not stall on it. Files over 1 MB are previewed from their first 64 KB, lines
 are cut at 1000 bytes, and a grep match deeper than line 2000 is previewed
 from the lines around it, with their line numbers.
-
+ 
 Keys in the picker ~
 	typing			filter (fuzzy) / change the grep pattern
 	<BS> <C-h>		delete a character
@@ -156,10 +156,10 @@ Keys in the picker ~
 	<C-q>			send grep results to the quickfix list
 	<Tab>			show or hide the preview
 	<Esc> <C-c>		close
-
+ 
 Mappings ~
 None by default. For example: >
-
+ 
 	nmap <leader>ff <Plug>(micro-pick-files)
 	nmap <leader>fb <Plug>(micro-pick-buffers)
 	nmap <leader>fw <Plug>(micro-pick-grep)
@@ -181,7 +181,7 @@ Options ~
 	grep_delay	(default 150)	ms after the last key before grep runs
 	budget		(default 8)	ms of matching between two looks at the
 				keyboard
-
+ 
 Highlights ~
 	MicroPickMatch	matched characters (default: links to Special)
 	MicroPickPath	file:line in grep results (default: links to Directory)
@@ -189,22 +189,22 @@ Highlights ~
 			grep line in the preview (default: links to Visual)
 	MicroPickLineNr	line numbers of a preview that does not start at
 			line 1 (default: links to LineNr)
-
+ 
 ==============================================================================
 5. MICRO.FILES						*micro-files* *:Files*
-
+ 
 Edit a directory like a buffer, then write it to apply the changes to the
 file system: the idea of oil.nvim, kept to file operations. In a sidebar on
 the left or in any window.
-
+ 
 :Files [dir]		open the sidebar, or close it when it is open. It
 			opens at the directory of the current file, with the
 			file under the cursor, or at the current directory.
 			With [dir]: show [dir] in the sidebar.
-
+ 
 Editing a directory (`vim .`, `:edit {dir}`) opens it with micro.files in
 that window instead of netrw. Set "netrw" to false to keep netrw.
-
+ 
 Each line is an entry; directories end with "/". Edit the lines with any
 Vim command:
 	rename		change a name; a path moves the entry, e.g.
@@ -215,17 +215,17 @@ Vim command:
 	copy		yank the line and put it: in the same directory (under
 			a new name) or in another one
 	move		delete the line and put it in another directory
-
+ 
 Nothing changes on disk until |:w|. It lists the operations (CREATE, DELETE,
 MOVE, COPY) in a popup and does them on "y" or <CR>; any other key leaves
 the buffer as it is. Edits in several directories are kept while you move
 between them and applied together by one :w. |u| undoes an edit and |:e!|
 drops the edits of a directory.
-
+ 
 Every line starts with an id, hidden by 'conceallevel' (e.g. "/000012 a.txt"):
 it is how micro.files knows which entry a line is, so a yanked line is a copy
 of its entry and a line you type is a new one. The cursor is kept out of it.
-
+ 
 The operations run in an order that works: a name freed by a delete or a
 move can be reused, files are moved out of a directory before it is
 deleted, and changes inside a directory are made before it is renamed. A
@@ -234,7 +234,7 @@ that exists on disk (a dotfile that is hidden too), is reported and nothing
 is changed. Deleting is permanent (no trash), and directories are deleted
 with everything in them. Buffers of moved or renamed files keep their old
 name.
-
+ 
 Keys in a directory buffer ~
 Named as in the "mappings" option:
 	go_in		<CR>	open the directory or file; from the sidebar,
@@ -248,26 +248,26 @@ Named as in the "mappings" option:
 	toggle_hidden	g.	show or hide dotfiles (with no edits pending)
 	show_help	g?	show the keys
 	close		q	close the sidebar
-
+ 
 As h and l are taken, move inside a name with other motions (w, b, e, f,
 0 and $), or change them: >
-
+ 
 	g:micro = {files: {mappings: {go_in_plus: 'L', go_out_plus: ''}}}
 <
 A key set to '' is not mapped; "mappings: false" maps none of them. Each one
 is also <Plug>(micro-files-{name}) with "-" for "_", e.g.
 <Plug>(micro-files-go-in-plus), to map in a FileType microfiles
 autocommand.
-
+ 
 Mappings ~
 None outside the directory buffers by default. For example: >
-
+ 
 	nmap <leader>e <Plug>(micro-files)
 	nmap - <Plug>(micro-files-parent)
 <
 <Plug>(micro-files) toggles the sidebar, <Plug>(micro-files-parent) shows
 the directory of the current file (or the parent, in a directory buffer).
-
+ 
 Options ~
 	width		(default 30)	sidebar width in columns
 	hidden		(default false)	show dotfiles
@@ -276,20 +276,20 @@ Options ~
 				instead of netrw
 	mappings	(default {})	keys to change, see above; false for
 				none
-
+ 
 Highlights ~
 	MicroFilesDir	directories (default: links to Directory)
-
+ 
 ==============================================================================
 6. MICRO.MISC						*micro-misc*
-
+ 
 Small things that need no module of their own, taken from mini.misc where
 they are useful in Vim. Each one is an option, and all are off by default: >
-
+ 
 	g:micro = {misc: {auto_root: true, restore_cursor: true}}
 <
 Options ~
-
+ 
 	auto_root	true or a list of names		*micro-misc-auto-root*
 		When a buffer is entered, |:cd| to its project root: the
 		nearest directory at or above the file that has one of the
@@ -298,7 +298,7 @@ Options ~
 		none. Roots are remembered per directory until Vim exits.
 		Sets 'noautochdir'. Not for special buffers ('buftype');
 		set b:microautoroot_disable to true to skip a buffer.
-
+ 
 	restore_cursor	true or a dict		*micro-misc-restore-cursor*
 		When a file is opened, put the cursor where it was when the
 		file was last closed (the |'quote| mark, from the |viminfo|
@@ -306,7 +306,7 @@ Options ~
 		elsewhere already (vim +10 file). The dict can set:
 		    center		(default true) center the line
 		    ignore_filetype	(default ['gitcommit', 'gitrebase'])
-
+ 
 	termbg_sync	true			*micro-misc-termbg-sync*
 		In a terminal, set the terminal's background colour to the
 		background of |hl-Normal| (OSC 11), so no border of another
@@ -315,13 +315,13 @@ Options ~
 		startup (|v:termrbgresp|) is set back, or the terminal's
 		default (OSC 111). Needs 'termguicolors', or a Normal
 		ctermbg from 16 to 255.
-
+ 
 	sudo_write	true or a command	*micro-misc-sudo-write*
 		Write files you have no permission to write, such as
 		/etc/hosts, with sudo: edit and |:w| as usual, and sudo asks
 		for your password in the terminal. A string is the command
 		to use instead of sudo, e.g. 'doas'.
-
+ 
 		It applies to a buffer whose file you cannot write (or, for
 		a new file, whose directory you cannot write) when it is
 		opened. Such a buffer gets:
@@ -340,15 +340,15 @@ Options ~
 		  Other command lines are left as they are.
 		In the GUI there is no terminal to ask in: it works when
 		sudo needs no password (or $SUDO_ASKPASS is set up for it).
-
+ 
 ==============================================================================
 7. MICRO.CMP						*micro-cmp*
-
+ 
 Completion and signature help, modelled after mini.completion and doing
 what it does. micro.cmp is not an LSP client: it sends its LSP requests
 through the servers that yegappan/lsp runs (|micro-cmp-lsp|). Without
 yegappan/lsp, only the fallback completes.
-
+ 
 Two-stage completion ~
 After a typed keyword character and delay.completion ms, the
 servers of the buffer are asked for items (textDocument/completion, without
@@ -358,39 +358,41 @@ character of a server ("." "->" ...) asks right away, and so does every
 character while the server says its list is incomplete. Vim's own popup
 menu shows the items and Vim narrows them as you type; once the LSP menu
 has closed this way, the next keyword character uses the fallback.
-
+ 
 The LSP items are filtered and sorted first (|micro-cmp-options|
 lsp_completion): by default those that start with the typed text, in the
-server's order (sortText). The menu shows the label with its detail right
-after it ("include <header>"), the kind ("Function" ...), then "S" for a
-snippet and the label's description. Deprecated items use
-|hl-MicroCmpDeprecated| (where Vim supports "abbr_hlgroup").
-
+server's order (sortText). Each menu line has the label with its detail
+right after it ("include <header>"), the kind ("Function" ..., or its icon
+with lsp_completion.kind_icons), then "S" for a snippet and the label's
+description. Vim's 'completeitemalign' sets the order of the columns.
+Deprecated items use |hl-MicroCmpDeprecated| (where Vim supports
+"abbr_hlgroup").
+ 
 The LSP stage is the function micro.cmp sets as 'completefunc' (or
 'omnifunc', lsp_completion.source_func) on every |BufEnter|, so
 |i_CTRL-X_CTRL-U| also gives LSP items.
-
+ 
 Item info ~
 When an item is selected, its documentation shows in a window beside the
 menu after delay.info ms, resolved with completionItem/resolve when the
 server can. Without info it shows "-No-info-".
-
+ 
 Signature help ~
 After a signature help trigger character of a server ("(" ",") and
 delay.signature ms, the active signature shows above (or below) the cursor,
 its active parameter highlighted with |hl-MicroCmpActiveParameter|. While it
 shows it is updated as the cursor moves, and closed when there is nothing
 to show or Insert mode ends.
-
+ 
 <C-f> and <C-b> scroll the info window, or else the signature window.
-
+ 
 Accepting an item ~
 Accepting an LSP item (|complete_CTRL-Y|, or <CR>) applies its
 additionalTextEdits, such as an auto-import, and runs its command. A
 snippet item first inserts its label; on accepting, the full snippet is
 inserted instead (also when completion ended by typing a non-keyword
 character, which is then removed). |complete_CTRL-E| cancels it.
-
+ 
 Snippets ~
 							*micro-cmp-snippets*
 micro.cmp inserts LSP snippets itself (lsp_completion.snippet_insert to use
@@ -405,7 +407,7 @@ Not supported, to stay small: mirrored fields (a number used twice is
 jumped to at its first place only), variables ($TM_FILENAME ...;
 ${VAR:default} keeps the default), transformations. Fields are highlighted
 with |hl-MicroCmpSnippet|.
-
+ 
 Keys ~
 	<C-Space>	force two-stage completion (also without a keyword)
 	<A-Space>	force the fallback
@@ -416,12 +418,12 @@ Keys ~
 			its <CR> does this (|micro-pairs|).
 <Tab>, <S-Tab> and <CR> are micro.cmp's own; mini.completion leaves them to
 you.
-
+ 
 yegappan/lsp ~
 							*micro-cmp-lsp*
 Turn off what micro.cmp does instead (yegappan/lsp's own popup, omni
 completion and signature popup), and ask servers for snippets: >
-
+ 
 	g:LspOptionsSet({
 	  autoComplete: false,
 	  omniComplete: false,
@@ -432,12 +434,12 @@ completion and signature popup), and ask servers for snippets: >
 Some servers send snippets only when asked: pylsp, for instance, with
 workspaceConfig: {pylsp: {plugins: {jedi_completion: {include_params:
 true}}}} in |LspAddServer()|.
-
+ 
 Options ~
 							*micro-cmp-options*
 g:micro.cmp holds the options; b:microcmp_config holds options for one
 buffer, over those. The defaults: >
-
+ 
 	g:micro.cmp = {
 	  # Delay (ms) before each automatic action
 	  delay: {completion: 100, info: 100, signature: 50},
@@ -452,6 +454,7 @@ buffer, over those. The defaults: >
 	    process_items: null,          # Funcref(items, base)
 	    filtersort: '',               # 'prefix', 'fuzzy', 'none'
 	    kind_priority: {},            # {Text: -1, Snippet: 99}
+	    kind_icons: {},               # {Function: 'f'} or 'nerd'
 	    snippet_insert: null,         # Funcref(body)
 	  },
 	  fallback_action: '<C-n>',       # keys, or a Funcref
@@ -482,33 +485,45 @@ buffer, over those. The defaults: >
 	kind_priority	Kind names (as in the menu) to a priority: items
 			are arranged by it, highest first; a negative one drops
 			the kind; a missing kind is 100.
+	kind_icons	Shows an icon in place of the kind name; 'nerd' uses
+			Nerd Font codicons. Kinds without an icon keep their
+			name. Where Vim has 'completeitemalign' the icon
+			column comes first (icon, label, details), colored
+			with |hl-MicroCmpKind|; in older Vim the icon goes in
+			front of the label. For another order set it
+			yourself, like `set completeitemalign=abbr,kind,menu`.
 	fallback_action	Keys run in Insert mode, like '<C-x><C-l>' for whole
 			lines, or a Funcref.
 	mappings	'' skips a key. The <Plug> mappings:
 			  <Plug>(micro-cmp-twostep) <Plug>(micro-cmp-fallback)
 			  <Plug>(micro-cmp-next) <Plug>(micro-cmp-prev)
 			  <Plug>(micro-cmp-cr)
-	set_vim_settings  "c" is added to 'shortmess', so the automatic
-			completion shows no "-- Keyword completion" or
-			"Pattern not found" messages. Options you have not
-			set yourself: 'completeopt' becomes
-			"menuone,noselect", and with the default fallback
-			"t" is removed from 'complete' (slow).
-
+	set_vim_settings  Changes options you have not set yourself (a set
+			in Vim's own runtime files, like defaults.vim, does
+			not count): 'completeopt' becomes
+			"menuone,noselect", "c" is added to 'shortmess' (no
+			"Pattern not found" messages) and with the default
+			fallback "t" is removed from 'complete' (slow).
+			With kind_icons, 'completeitemalign' becomes
+			"kind,abbr,menu".
+ 
 Highlight groups ~
 	*hl-MicroCmpActiveParameter*	active parameter (PmenuSel)
 	*hl-MicroCmpDeprecated*		deprecated item (strikethrough)
+	*hl-MicroCmpKind*		MicroCmpKind{Kind}, like
+					MicroCmpKindFunction: kind icons
 	*hl-MicroCmpInfoBorderOutdated*	info border, text outdated (WarningMsg)
 	*hl-MicroCmpSnippet*		snippet fields (Underlined)
-
+ 
 Events ~
 							*MicroCmpWindowOpen*
 User MicroCmpWindowOpen and MicroCmpWindowUpdate fire after the info or
 signature window opened or was updated; g:microcmp_window is then {kind:
 'info' or 'signature', winid: popup window ID}.
-
+ 
 				*g:microcmp_disable* *b:microcmp_disable*
 Set g:microcmp_disable or b:microcmp_disable to true to turn the module off
 without unmapping anything.
-
+ 
  vim:tw=78:ts=8:noet:ft=help:norl:
+ 

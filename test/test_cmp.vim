@@ -280,3 +280,19 @@ def g:Test_cmp_snippet_field_not_in_registers()
   sunmap q
   NoLsp()
 enddef
+
+def g:Test_cmp_kind_icons()
+  Lsp(Completion([Item('foo', {kind: 3, labelDetails: {detail: '(x)'}}), Item('fx', {kind: 99})]))
+  b:microcmp_config = {lsp_completion: {kind_icons: {Function: 'F'}}}
+  g:SetBuf(['f'])
+  g:Type($"A{C}" .. Snap() .. "\<C-e>\<Esc>")
+  const items = g:snap.items->mapnew((_, v) => [v.abbr, v.kind])
+  if exists('+completeitemalign')
+    assert_equal([['foo(x)', 'F'], ['fx', 'Unknown']], items)
+  else
+    # Older Vim: the icon goes in front of the label
+    assert_equal([['F foo(x)', ''], ['fx', '']], items)
+  endif
+  unlet b:microcmp_config
+  NoLsp()
+enddef

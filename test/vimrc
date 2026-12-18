@@ -50,7 +50,9 @@ g:micro = {
         termbg_sync: true,
         sudo_write: true
     },
-    cmp: {}
+    cmp: {
+        lsp_completion: {kind_icons: 'nerd'},
+    },
 }
  
 filetype plugin indent on

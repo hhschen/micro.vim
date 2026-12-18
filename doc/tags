@@ -14,6 +14,7 @@ g:micropairs_disable	micro.txt	/*g:micropairs_disable*
 hl-MicroCmpActiveParameter	micro.txt	/*hl-MicroCmpActiveParameter*
 hl-MicroCmpDeprecated	micro.txt	/*hl-MicroCmpDeprecated*
 hl-MicroCmpInfoBorderOutdated	micro.txt	/*hl-MicroCmpInfoBorderOutdated*
+hl-MicroCmpKind	micro.txt	/*hl-MicroCmpKind*
 hl-MicroCmpSnippet	micro.txt	/*hl-MicroCmpSnippet*
 micro	micro.txt	/*micro*
 micro-cmp	micro.txt	/*micro-cmp*

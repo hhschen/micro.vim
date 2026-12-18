@@ -60,6 +60,9 @@ const defaults: dict<any> = {
     # {Text: -1, Snippet: 99} (negative: drop, missing: 100)
     filtersort: '',
     kind_priority: {},
+    # Kind names to icons shown in place of the name, like {Function: 'f'},
+    # or 'nerd' for Nerd Font codicons ({} = the names)
+    kind_icons: {},
     # Funcref(body): insert a snippet at the cursor (default: micro.cmp's)
     snippet_insert: null,
   },
@@ -103,16 +106,37 @@ def Keys(s: string): string
   return substitute(s, '<[^<>]\+>', (m) => eval('"\' .. m[0] .. '"'), 'g')
 enddef
 
+# Like Neovim's was_set: true when the option was set by the user. A set in
+# Vim's own runtime files (defaults.vim, a system vimrc) does not count.
+def UserSet(name: string): bool
+  var m = matchlist(execute('verbose set ' .. name .. '?'), 'Last set from \(.\{-}\)\%( line \d\+\)\=\%(\n\|$\)')
+  if empty(m)
+    return false
+  endif
+  var file = resolve(fnamemodify(expand(m[1]), ':p'))
+  for dir in [$VIMRUNTIME, $VIM]
+    var d = resolve(fnamemodify(dir, ':p'))
+    if dir != '' && stridx(file, d) == 0
+      return false
+    endif
+  endfor
+  return true
+enddef
+
 def SetVimSettings()
-  var IsSet = (name: string): bool => execute('verbose set ' .. name .. '?') =~ 'Last set'
-  if !IsSet('completeopt')
+  if !UserSet('completeopt')
     &completeopt = 'menuone,noselect'
   endif
-  # Always: without it every automatic <C-n> shows "-- Keyword completion
-  # (^N^P) Pattern not found" (mini.completion adds it only if unset)
-  set shortmess+=c
+  if !UserSet('shortmess')
+    set shortmess+=c
+  endif
+  # Icons read best first: icon, label, details
+  if exists('+completeitemalign') && !empty(config.lsp_completion.kind_icons) && !UserSet('completeitemalign')
+    # (execute: the option name fails to compile in older Vim)
+    execute 'set completeitemalign=kind,abbr,menu'
+  endif
   # 't' (tags) makes <C-n> visibly slow
-  if !IsSet('complete') && type(config.fallback_action) == v:t_string && config.fallback_action ==# '<C-n>'
+  if !UserSet('complete') && type(config.fallback_action) == v:t_string && config.fallback_action ==# '<C-n>'
     set complete-=t
   endif
 enddef
@@ -124,6 +148,17 @@ highlight default link MicroCmpActiveParameter PmenuSel
 highlight default MicroCmpDeprecated term=strikethrough cterm=strikethrough gui=strikethrough
 highlight default link MicroCmpInfoBorderOutdated WarningMsg
 highlight default link MicroCmpSnippet Underlined
+# Kind icons (only where 'completeitemalign' exists): MicroCmpKind<Kind>
+for [k, group] in items({Text: 'String', Method: 'Function', Function: 'Function',
+    Constructor: 'Function', Field: 'Identifier', Variable: 'Identifier',
+    Class: 'Type', Interface: 'Type', Module: 'Include', Property: 'Identifier',
+    Unit: 'Number', Value: 'Number', Enum: 'Type', Keyword: 'Keyword',
+    Snippet: 'Special', Color: 'Special', File: 'Directory', Reference: 'Special',
+    Folder: 'Directory', EnumMember: 'Constant', Constant: 'Constant',
+    Struct: 'Structure', Event: 'Special', Operator: 'Operator',
+    TypeParameter: 'Type', Unknown: 'Pmenu'})
+  execute $'highlight default link MicroCmpKind{k} {group}'
+endfor
 for [name, opts] in items({
     MicroCmpActiveParameter: {highlight: 'MicroCmpActiveParameter'},
     MicroCmpStop: {highlight: 'MicroCmpSnippet'},
@@ -158,6 +193,15 @@ const kind_names = ['', 'Text', 'Method', 'Function', 'Constructor', 'Field',
   'Variable', 'Class', 'Interface', 'Module', 'Property', 'Unit', 'Value',
   'Enum', 'Keyword', 'Snippet', 'Color', 'File', 'Reference', 'Folder',
   'EnumMember', 'Constant', 'Struct', 'Event', 'Operator', 'TypeParameter']
+# Nerd Font codicons for kind_icons: 'nerd'
+const nerd_icons = {
+  Text: "\uea93", Method: "\uea8c", Function: "\uea8c", Constructor: "\uea8c",
+  Field: "\ueb5f", Variable: "\uea88", Class: "\ueb5b", Interface: "\ueb61",
+  Module: "\uea8b", Property: "\ueb65", Unit: "\uea96", Value: "\uea95",
+  Enum: "\uea95", Keyword: "\ueb62", Snippet: "\ueb66", Color: "\ueb5c",
+  File: "\ueb60", Reference: "\ueb36", Folder: "\uea83", EnumMember: "\ueb5e",
+  Constant: "\ueb5d", Struct: "\uea91", Event: "\uea86", Operator: "\ueb64",
+  TypeParameter: "\uea92"}
 
 def StopTimer(cache: dict<any>)
   if cache.timer != 0
@@ -583,6 +627,13 @@ enddef
 
 def ToCompleteItems(list_: list<any>): list<dict<any>>
   var res: list<dict<any>> = []
+  var icons = GetConfig().lsp_completion.kind_icons
+  if type(icons) == v:t_string
+    icons = icons ==# 'nerd' ? nerd_icons : {}
+  endif
+  # Without 'completeitemalign' the kind column can't come first: put the
+  # icon in front of the label instead
+  var icon_in_abbr = !empty(icons) && !exists('+completeitemalign')
   for [i, item] in items(list_)
     var word = CompletionWord(item)
     var is_snippet = get(item, 'kind', 0) == 15 || get(item, 'insertTextFormat', 1) == 2
@@ -593,10 +644,13 @@ def ToCompleteItems(list_: list<any>): list<dict<any>>
     # labelDetails.detail goes right after the label (as the LSP spec says),
     # so it shows in the first column: include <header>
     var menu = join(filter([needs_snippet ? 'S' : '', desc], (_, v) => type(v) == v:t_string && v != ''), ' ')
+    var kind = get(kind_names, get(item, 'kind', 0), '') ?? 'Unknown'
+    var icon = get(icons, kind, '')
+    var abbr = item.label .. (type(detail) == v:t_string ? detail : '')
     var ci: dict<any> = {
       word: needs_snippet ? FilterWord(item) : word,
-      abbr: item.label .. (type(detail) == v:t_string ? detail : ''),
-      kind: get(kind_names, get(item, 'kind', 0), '') ?? 'Unknown',
+      abbr: icon_in_abbr && icon != '' ? icon .. ' ' .. abbr : abbr,
+      kind: icon_in_abbr ? '' : icon ?? kind,
       menu: menu,
       icase: 1, dup: 1, empty: 1,
       user_data: {lsp: {item: item, item_id: i, needs_snippet_insert: needs_snippet}},
@@ -609,6 +663,8 @@ def ToCompleteItems(list_: list<any>): list<dict<any>>
     endif
     if has_key(item, 'kind_hlgroup')
       ci.kind_hlgroup = item.kind_hlgroup
+    elseif icon != '' && !icon_in_abbr
+      ci.kind_hlgroup = 'MicroCmpKind' .. kind
     endif
     res->add(ci)
   endfor
