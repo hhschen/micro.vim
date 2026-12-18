@@ -12,6 +12,7 @@ Each module is one file and does nothing until you enable it.
 | micro.pick | Fuzzy picker for files, buffers and grep |
 | micro.files | Edit directories like a buffer |
 | micro.misc | Project root, restore cursor, terminal background, sudo write |
+| micro.cmp | Completion and signature help (via yegappan/lsp), LSP snippets |
 | micro.pack *(experimental)* | Plugin manager |
 
 Requires *Vim >= 9.1*.

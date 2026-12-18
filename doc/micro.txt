@@ -9,6 +9,7 @@ CONTENTS						*micro.vim* *micro*
   4. micro.pick ....................................... |micro-pick|
   5. micro.files ...................................... |micro-files|
   6. micro.misc ....................................... |micro-misc|
+  7. micro.cmp ........................................ |micro-cmp|
 
 Requires Vim 9.1.
 
@@ -24,6 +25,7 @@ Every module is off until it appears in |g:micro|. Set it in your vimrc: >
 	  pick: {height: 0.7, preview: true},
 	  files: {},
 	  misc: {auto_root: true, restore_cursor: true},
+	  cmp: {},
 	}
 <
 An empty dict enables a module with its defaults. Options are read from the
@@ -338,5 +340,173 @@ Options ~
 		  Other command lines are left as they are.
 		In the GUI there is no terminal to ask in: it works when
 		sudo needs no password (or $SUDO_ASKPASS is set up for it).
+
+==============================================================================
+7. MICRO.CMP						*micro-cmp*
+
+Completion and signature help, modelled after mini.completion and doing
+what it does. micro.cmp is not an LSP client: it sends its LSP requests
+through the servers that yegappan/lsp runs (|micro-cmp-lsp|). Without
+yegappan/lsp, only the fallback completes.
+
+Two-stage completion ~
+After a typed keyword character and delay.completion ms, the
+servers of the buffer are asked for items (textDocument/completion, without
+waiting: typing goes on). If they have none, or there is no server, the
+fallback action runs: keyword completion |i_CTRL-N| by default. A trigger
+character of a server ("." "->" ...) asks right away, and so does every
+character while the server says its list is incomplete. Vim's own popup
+menu shows the items and Vim narrows them as you type; once the LSP menu
+has closed this way, the next keyword character uses the fallback.
+
+The LSP items are filtered and sorted first (|micro-cmp-options|
+lsp_completion): by default those that start with the typed text, in the
+server's order (sortText). The menu shows the label with its detail right
+after it ("include <header>"), the kind ("Function" ...), then "S" for a
+snippet and the label's description. Deprecated items use
+|hl-MicroCmpDeprecated| (where Vim supports "abbr_hlgroup").
+
+The LSP stage is the function micro.cmp sets as 'completefunc' (or
+'omnifunc', lsp_completion.source_func) on every |BufEnter|, so
+|i_CTRL-X_CTRL-U| also gives LSP items.
+
+Item info ~
+When an item is selected, its documentation shows in a window beside the
+menu after delay.info ms, resolved with completionItem/resolve when the
+server can. Without info it shows "-No-info-".
+
+Signature help ~
+After a signature help trigger character of a server ("(" ",") and
+delay.signature ms, the active signature shows above (or below) the cursor,
+its active parameter highlighted with |hl-MicroCmpActiveParameter|. While it
+shows it is updated as the cursor moves, and closed when there is nothing
+to show or Insert mode ends.
+
+<C-f> and <C-b> scroll the info window, or else the signature window.
+
+Accepting an item ~
+Accepting an LSP item (|complete_CTRL-Y|, or <CR>) applies its
+additionalTextEdits, such as an auto-import, and runs its command. A
+snippet item first inserts its label; on accepting, the full snippet is
+inserted instead (also when completion ended by typing a non-keyword
+character, which is then removed). |complete_CTRL-E| cancels it.
+
+Snippets ~
+							*micro-cmp-snippets*
+micro.cmp inserts LSP snippets itself (lsp_completion.snippet_insert to use
+something else). The fields $1, ${1:text}, ${1|one,two|} (the first choice
+is inserted) and $0 are jumped to with <Tab> and <S-Tab> in order $1, $2,
+..., then $0, which ends the snippet (the end of the snippet when there is
+no $0). A field with text is selected (|Select-mode|), so typing replaces
+it. Later lines of a snippet get the current line's indent, and a tab in it
+follows 'expandtab'. In a snippet, a menu that opened by itself does not
+take <Tab>: it closes and the next field is jumped to (use CTRL-N there).
+Not supported, to stay small: mirrored fields (a number used twice is
+jumped to at its first place only), variables ($TM_FILENAME ...;
+${VAR:default} keeps the default), transformations. Fields are highlighted
+with |hl-MicroCmpSnippet|.
+
+Keys ~
+	<C-Space>	force two-stage completion (also without a keyword)
+	<A-Space>	force the fallback
+	<C-f> <C-b>	scroll the info or signature window
+	<Tab> <S-Tab>	next/previous item; in a snippet, next/previous field
+	<CR>		accept the selected item; with nothing selected, close
+			the menu and start a new line. When micro.pairs is on,
+			its <CR> does this (|micro-pairs|).
+<Tab>, <S-Tab> and <CR> are micro.cmp's own; mini.completion leaves them to
+you.
+
+yegappan/lsp ~
+							*micro-cmp-lsp*
+Turn off what micro.cmp does instead (yegappan/lsp's own popup, omni
+completion and signature popup), and ask servers for snippets: >
+
+	g:LspOptionsSet({
+	  autoComplete: false,
+	  omniComplete: false,
+	  showSignature: false,
+	  snippetSupport: true,
+	})
+<
+Some servers send snippets only when asked: pylsp, for instance, with
+workspaceConfig: {pylsp: {plugins: {jedi_completion: {include_params:
+true}}}} in |LspAddServer()|.
+
+Options ~
+							*micro-cmp-options*
+g:micro.cmp holds the options; b:microcmp_config holds options for one
+buffer, over those. The defaults: >
+
+	g:micro.cmp = {
+	  # Delay (ms) before each automatic action
+	  delay: {completion: 100, info: 100, signature: 50},
+	  # Maximum size; border: false, true or a list of 'borderchars'
+	  window: {
+	    info: {height: 25, width: 80, border: false},
+	    signature: {height: 25, width: 80, border: false},
+	  },
+	  lsp_completion: {
+	    source_func: 'completefunc',  # or 'omnifunc'
+	    auto_setup: true,             # set it on every BufEnter
+	    process_items: null,          # Funcref(items, base)
+	    filtersort: '',               # 'prefix', 'fuzzy', 'none'
+	    kind_priority: {},            # {Text: -1, Snippet: 99}
+	    snippet_insert: null,         # Funcref(body)
+	  },
+	  fallback_action: '<C-n>',       # keys, or a Funcref
+	  mappings: {
+	    force_twostep: '<C-Space>',
+	    force_fallback: '<A-Space>',
+	    scroll_down: '<C-f>',
+	    scroll_up: '<C-b>',
+	    next: '<Tab>',
+	    prev: '<S-Tab>',
+	    accept: '<CR>',
+	  },
+	  set_vim_settings: true,
+	}
+<
+	delay		A very large delay turns an action off.
+	window		The windows have no border by default; with one,
+			the info window's border turns
+			|hl-MicroCmpInfoBorderOutdated| while its text waits
+			for a new item.
+	process_items	Gets the LSP items (dicts, each with a server_id) and
+			the typed text, returns the items to show. Without it:
+	filtersort	'prefix': items whose filterText (or label) starts
+			with the typed text, sorted by sortText (or label);
+			'fuzzy': |matchfuzzy()|; 'none': as they come; or a
+			Funcref(items, base). '' is 'fuzzy' when 'completeopt'
+			has "fuzzy", else 'prefix'.
+	kind_priority	Kind names (as in the menu) to a priority: items
+			are arranged by it, highest first; a negative one drops
+			the kind; a missing kind is 100.
+	fallback_action	Keys run in Insert mode, like '<C-x><C-l>' for whole
+			lines, or a Funcref.
+	mappings	'' skips a key. The <Plug> mappings:
+			  <Plug>(micro-cmp-twostep) <Plug>(micro-cmp-fallback)
+			  <Plug>(micro-cmp-next) <Plug>(micro-cmp-prev)
+			  <Plug>(micro-cmp-cr)
+	set_vim_settings  Options you have not set yourself: 'completeopt'
+			becomes "menuone,noselect", "c" is added to
+			'shortmess' (a quiet CTRL-N), and with the default
+			fallback "t" is removed from 'complete' (slow).
+
+Highlight groups ~
+	*hl-MicroCmpActiveParameter*	active parameter (PmenuSel)
+	*hl-MicroCmpDeprecated*		deprecated item (strikethrough)
+	*hl-MicroCmpInfoBorderOutdated*	info border, text outdated (WarningMsg)
+	*hl-MicroCmpSnippet*		snippet fields (Underlined)
+
+Events ~
+							*MicroCmpWindowOpen*
+User MicroCmpWindowOpen and MicroCmpWindowUpdate fire after the info or
+signature window opened or was updated; g:microcmp_window is then {kind:
+'info' or 'signature', winid: popup window ID}.
+
+				*g:microcmp_disable* *b:microcmp_disable*
+Set g:microcmp_disable or b:microcmp_disable to true to turn the module off
+without unmapping anything.
 
  vim:tw=78:ts=8:noet:ft=help:norl:

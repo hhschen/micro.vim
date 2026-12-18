@@ -1,26 +1,58 @@
 vim9script
 # micro.vim/test/vimrc
 # vim -N -u path/to/micro.vim/test/vimrc
-
+ 
 const test_dir = expand('<sfile>:p:h')        # .../micro.vim/test
 const root = fnamemodify(test_dir, ':h')      # .../micro.vim
 const sandbox = test_dir .. '/.sandbox'       # test data
-
+ 
 $XDG_DATA_HOME = sandbox .. '/data'
 $XDG_STATE_HOME = sandbox .. '/state'
 &runtimepath = root .. ',' .. &runtimepath
-
+ 
+# yegappan/lsp: micro.cmp does completion and signature help, so turn
+# yegappan/lsp's own off, and ask the servers for snippets
+def LspConfig()
+  g:LspOptionsSet({
+    autoComplete: false,
+    omniComplete: false,
+    showSignature: false,
+    snippetSupport: true,
+  })
+  g:LspAddServer([
+    {
+      name: 'clangd',
+      filetype: ['c', 'cpp'],
+      path: 'clangd',
+      args: ['--background-index'],
+    },
+  ])
+enddef
+ 
 g:mapleader = ' '
 import autoload 'micro/pack.vim'
 pack.Setup({lockfile: sandbox .. '/micro-pack-lock.json'})
 pack.Add([
     'hhschen/micro.vim',
-    'tpope/vim-fugitive',
+    {src: 'yegappan/lsp', ft: ['python', 'c', 'cpp'], config: LspConfig},
     # {src: 'mbbill/undotree', cmd: 'UndotreeToggle'},
 ])
-
+ 
 # Plugin settings may come after micro.vim is added
-g:micro = {pairs: {}, surround: {}, pick: {}, files: {}, misc: {auto_root: true, restore_cursor: true, termbg_sync: true, sudo_write: true}}
-
+g:micro = {
+    pairs: {},
+    surround: {},
+    pick: {},
+    files: {},
+    misc: {
+        auto_root: true,
+        restore_cursor: true,
+        termbg_sync: true,
+        sudo_write: true
+    },
+    cmp: {}
+}
+ 
 filetype plugin indent on
 syntax on
+ 

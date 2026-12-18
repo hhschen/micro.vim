@@ -17,7 +17,7 @@ set nocompatible nomore shortmess+=I
 set noswapfile hidden
 
 # Enable every module before the plugins are sourced
-g:micro = {pairs: {}, surround: {}, pick: {}, files: {}, misc: {}}
+g:micro = {pairs: {}, surround: {}, pick: {}, files: {}, misc: {}, cmp: {}}
 runtime! plugin/micro/*.vim
 
 var out: list<string> = []
