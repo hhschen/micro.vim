@@ -108,9 +108,9 @@ def SetVimSettings()
   if !IsSet('completeopt')
     &completeopt = 'menuone,noselect'
   endif
-  if !IsSet('shortmess')
-    set shortmess+=c
-  endif
+  # Always: without it every automatic <C-n> shows "-- Keyword completion
+  # (^N^P) Pattern not found" (mini.completion adds it only if unset)
+  set shortmess+=c
   # 't' (tags) makes <C-n> visibly slow
   if !IsSet('complete') && type(config.fallback_action) == v:t_string && config.fallback_action ==# '<C-n>'
     set complete-=t

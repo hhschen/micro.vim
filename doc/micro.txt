@@ -488,10 +488,12 @@ buffer, over those. The defaults: >
 			  <Plug>(micro-cmp-twostep) <Plug>(micro-cmp-fallback)
 			  <Plug>(micro-cmp-next) <Plug>(micro-cmp-prev)
 			  <Plug>(micro-cmp-cr)
-	set_vim_settings  Options you have not set yourself: 'completeopt'
-			becomes "menuone,noselect", "c" is added to
-			'shortmess' (a quiet CTRL-N), and with the default
-			fallback "t" is removed from 'complete' (slow).
+	set_vim_settings  "c" is added to 'shortmess', so the automatic
+			completion shows no "-- Keyword completion" or
+			"Pattern not found" messages. Options you have not
+			set yourself: 'completeopt' becomes
+			"menuone,noselect", and with the default fallback
+			"t" is removed from 'complete' (slow).
 
 Highlight groups ~
 	*hl-MicroCmpActiveParameter*	active parameter (PmenuSel)
