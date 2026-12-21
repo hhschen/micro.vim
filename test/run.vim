@@ -19,6 +19,9 @@ set noswapfile hidden
 # Enable every module before the plugins are sourced
 g:micro = {pairs: {}, surround: {}, pick: {}, files: {}, misc: {}, cmp: {}}
 runtime! plugin/micro/*.vim
+# -S runs before VimEnter: send it, as Vim does once startup is done (some
+# setup waits for it, e.g. micro.cmp's set_vim_settings)
+doautocmd <nomodeline> VimEnter
 
 var out: list<string> = []
 var failed = 0

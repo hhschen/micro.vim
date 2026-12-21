@@ -141,7 +141,14 @@ def SetVimSettings()
   endif
 enddef
 if config.set_vim_settings
-  SetVimSettings()
+  # Not before VimEnter: ':set {option}?' (in UserSet) before the terminal
+  # is set up moves the cursor of the main screen to its last line, and the
+  # shell prompt shows there after Vim exits
+  if v:vim_did_enter
+    SetVimSettings()
+  else
+    autocmd VimEnter * ++once SetVimSettings()
+  endif
 endif
 
 highlight default link MicroCmpActiveParameter PmenuSel
