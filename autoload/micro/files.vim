@@ -1,5 +1,5 @@
 vim9script noclear
-# micro.vim/plugin/micro/files.vim
+# micro.vim/autoload/micro/files.vim
 # micro.files: edit directories like a buffer (the idea of oil.nvim, file
 # operations only), in a sidebar or in any window
 #

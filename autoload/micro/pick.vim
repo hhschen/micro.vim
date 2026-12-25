@@ -1,5 +1,5 @@
 vim9script noclear
-# micro.vim/plugin/micro/pick.vim
+# micro.vim/autoload/micro/pick.vim
 # micro.pick: fuzzy picker in a popup with a preview (modelled after mini.pick)
 #
 #   :Pick files      files under the current directory, listed in the background
@@ -57,13 +57,8 @@ vim9script noclear
 #   - Only the visible lines get their match positions; the preview waits
 #     for a pause in the keys and reuses filetype and syntax where it can.
 
-if exists('g:loaded_micro_pick') || !has_key(get(g:, 'micro', {}), 'pick')
-  finish
-endif
-g:loaded_micro_pick = 1
-
 # Options for this module: the dict at g:micro.pick
-const config: dict<any> = g:micro.pick
+const config: dict<any> = get(get(g:, 'micro', {}), 'pick', {})
 
 # Highlights are re-linked after :colorscheme clears them
 def DefineHighlights()
@@ -1146,13 +1141,13 @@ def OpenFile(item: dict<any>, cmd: string)
   execute cmd fnameescape(item.text)
 enddef
 
-def PickFiles()
+export def PickFiles()
   const [cmd, strip_dot, sort] = FilesCommand()
   Start('Files', [], OpenFile, {command: cmd, strip_dot: strip_dot, sort: sort})
 enddef
 
 # --- buffers ---
-def PickBuffers()
+export def PickBuffers()
   const bufs = getbufinfo({buflisted: 1})
     ->filter((_, b) => b.bufnr != bufnr() && b.name != '')
     ->sort((a, b) => b.lastused - a.lastused)
@@ -1224,14 +1219,14 @@ def OpenGrep(item: dict<any>, cmd: string)
   normal! zvzz
 enddef
 
-def PickGrep()
+export def PickGrep()
   Start('Grep', [], OpenGrep, {command: GrepCommand, parse: ParseGrep})
 enddef
 
 # ---------------------------------------------------------------------------
-# Command and mappings
+# For the :Pick command (defined in plugin/micro.vim)
 # ---------------------------------------------------------------------------
-def PickCommand(source: string)
+export def PickCommand(source: string)
   if source ==# 'files' || source == ''
     PickFiles()
   elseif source ==# 'buffers'
@@ -1243,11 +1238,6 @@ def PickCommand(source: string)
   endif
 enddef
 
-def PickComplete(arglead: string, cmdline: string, cursorpos: number): list<string>
+export def PickComplete(arglead: string, cmdline: string, cursorpos: number): list<string>
   return ['files', 'buffers', 'grep']->filter((_, s) => s =~# '^' .. arglead)
 enddef
-
-command -nargs=? -complete=customlist,s:PickComplete Pick PickCommand(<q-args>)
-nnoremap <Plug>(micro-pick-files) <ScriptCmd>PickFiles()<CR>
-nnoremap <Plug>(micro-pick-buffers) <ScriptCmd>PickBuffers()<CR>
-nnoremap <Plug>(micro-pick-grep) <ScriptCmd>PickGrep()<CR>

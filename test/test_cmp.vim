@@ -1,5 +1,5 @@
 vim9script
-# Tests for plugin/micro/cmp.vim
+# Tests for autoload/micro/cmp.vim
 #
 # LSP: a fake yegappan/lsp server (test/stub) answers from g:fake_lsp,
 # right away. Timers (delays, the actions after accepting an item) do not

@@ -1,5 +1,5 @@
 vim9script
-# Tests for plugin/micro/misc.vim
+# Tests for autoload/micro/misc.vim
 # The options act when Vim starts or opens files, so each test runs a child
 # Vim with its own vimrc.
 

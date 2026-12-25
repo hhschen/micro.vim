@@ -33,15 +33,18 @@ same dict, so changing g:micro.pick.height later takes effect on the next
 :Pick.
  
 g:micro can go anywhere in the vimrc, also after |:packadd| or
-micro-pack's Add() has added micro.vim: Vim sources the plugin/ files only
-once the vimrc has finished (|load-plugins|), and a module that :packadd
-sourced earlier, before it was in g:micro, is sourced again then.
+micro-pack's Add() has added micro.vim: Vim sources plugin/micro.vim only
+once the vimrc has finished (|load-plugins|), and if :packadd sourced it
+earlier, before g:micro was set, it is sourced again then.
+
+micro.pick is loaded on its first use and micro.cmp on the first
+|InsertEnter|; the other modules are loaded at startup.
  
-To enable a module after Vim has started, add it to g:micro and source its
-file: >
+To enable a module after Vim has started, add it to g:micro and source
+micro.vim's plugin file again: >
  
 	g:micro.surround = {}
-	runtime plugin/micro/surround.vim
+	runtime plugin/micro.vim
  
 ==============================================================================
 2. MICRO.PAIRS						*micro-pairs*

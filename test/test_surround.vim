@@ -1,5 +1,5 @@
 vim9script
-# Tests for plugin/micro/surround.vim
+# Tests for autoload/micro/surround.vim
 
 def g:Test_surround_add()
   g:SetBuf(['foo bar'])

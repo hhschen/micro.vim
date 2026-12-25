@@ -11,10 +11,14 @@ const setup_root = fnamemodify(expand('<sfile>:p:h'), ':h')
 def RunVimrc(lines: list<string>, report: string, after: list<string> = []): string
   const dir = tempname()
   mkdir(dir .. '/pack/test/opt', 'p')
-  # A copy of the plugin/ files is enough: symlinks are not portable
-  mkdir(dir .. '/pack/test/opt/micro.vim/plugin/micro', 'p')
-  for f in glob(setup_root .. '/plugin/micro/*.vim', true, true)
-    writefile(readfile(f), $'{dir}/pack/test/opt/micro.vim/plugin/micro/{fnamemodify(f, ":t")}')
+  # A copy of the plugin/ and autoload/ files is enough: symlinks are not
+  # portable
+  for sub in ['plugin', 'autoload/micro']
+    const to = $'{dir}/pack/test/opt/micro.vim/{sub}'
+    mkdir(to, 'p')
+    for f in glob($'{setup_root}/{sub}/*.vim', true, true)
+      writefile(readfile(f), $'{to}/{fnamemodify(f, ":t")}')
+    endfor
   endfor
   const out = dir .. '/out'
   const msgs = dir .. '/messages'
@@ -50,9 +54,19 @@ def g:Test_setup_before_packadd()
 enddef
 
 def g:Test_setup_after_startup()
-  # A module left out at startup can be enabled later by sourcing its file
+  # A module left out at startup can be enabled later by sourcing plugin/micro.vim
   assert_equal('[1, 1, true]', RunVimrc(['packadd! micro.vim', 'g:micro = {pairs: {}, pick: {}}'], enabled,
-    ['g:micro.surround = {}', 'runtime plugin/micro/surround.vim']))
+    ['g:micro.surround = {}', 'runtime plugin/micro.vim']))
+enddef
+
+def g:Test_setup_lazy_modules()
+  # micro.cmp is sourced on the first InsertEnter, micro.pick on first use
+  # (getscriptinfo() lists a script that is only imported, with autoload set)
+  const vimrc = ['packadd! micro.vim', 'g:micro = {pick: {}, cmp: {}}']
+  const sourced = 'getscriptinfo({name: "autoload/micro/"})->filter((_, s) => !s.autoload)->map((_, s) => fnamemodify(s.name, ":t:r"))'
+  assert_equal('[]', RunVimrc(vimrc, sourced))
+  assert_equal("['cmp']", RunVimrc(vimrc, sourced, ['normal! ix']))
+  assert_equal("['pick']", RunVimrc(vimrc, sourced, ['getcompletion("Pick ", "cmdline")']))
 enddef
 
 def g:Test_setup_without_netrw()

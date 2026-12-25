@@ -1,5 +1,5 @@
 vim9script noclear
-# micro.vim/plugin/micro/pairs.vim
+# micro.vim/autoload/micro/pairs.vim
 # micro.pairs: autopairs in Insert mode (modelled after mini.pairs)
 #
 #   ( [ {        insert the pair and put the cursor inside: (|)

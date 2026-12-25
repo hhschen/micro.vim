@@ -1,5 +1,5 @@
 vim9script noclear
-# micro.vim/plugin/micro/cmp.vim
+# micro.vim/autoload/micro/cmp.vim
 # micro.cmp: completion and signature help (modelled after mini.completion)
 #
 # Two-stage completion, as in mini.completion: after a short pause in typing,

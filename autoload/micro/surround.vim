@@ -1,5 +1,5 @@
 vim9script noclear
-# micro.vim/plugin/micro/surround.vim
+# micro.vim/autoload/micro/surround.vim
 # micro.surround: add, delete and replace surroundings (modelled after mini.surround)
 #
 #   sa{motion}{id}   add surrounding       saiw)  -> (word)    in Visual mode: sa{id}

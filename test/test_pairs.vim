@@ -1,5 +1,5 @@
 vim9script
-# Tests for plugin/micro/pairs.vim
+# Tests for autoload/micro/pairs.vim
 
 def g:Test_pairs_open_inserts_pair()
   g:Type("i(x\<Esc>")

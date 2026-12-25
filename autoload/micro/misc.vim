@@ -1,5 +1,5 @@
 vim9script noclear
-# micro.vim/plugin/micro/misc.vim
+# micro.vim/autoload/micro/misc.vim
 # micro.misc: small things that do not need a module of their own (modelled
 # after mini.misc, only the parts that are useful in Vim)
 #
