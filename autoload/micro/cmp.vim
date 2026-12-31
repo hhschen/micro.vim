@@ -818,8 +818,7 @@ def ApplyTextEdits(server: dict<any>, edits: any, positions: list<list<number>>)
   return positions->mapnew((_, p) => MovedBy(edits, p))
 enddef
 
-# Where [lnum, col] is after "edits" (all before it, as auto-imports are);
-# a position with an edit after it stays
+# Where [lnum, col] is after "edits"; those after it do not move it
 def MovedBy(edits: list<any>, pos: list<number>): list<number>
   var [l, c] = pos
   for e in edits->copy()->sort((a, b) => a.range.start.line != b.range.start.line
@@ -827,7 +826,7 @@ def MovedBy(edits: list<any>, pos: list<number>): list<number>
       : b.range.start.character - a.range.start.character)
     var [s, t] = [e.range.start, e.range.end]
     if t.line + 1 > l || (t.line + 1 == l && t.character >= c)
-      return pos
+      continue
     endif
     var new = split(e.newText, "\n", true)
     if t.line + 1 == l

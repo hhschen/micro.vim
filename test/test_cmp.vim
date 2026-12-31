@@ -296,3 +296,14 @@ def g:Test_cmp_kind_icons()
   unlet b:microcmp_config
   NoLsp()
 enddef
+
+# Edits above and below the item: it is moved by those above
+def g:Test_cmp_additional_text_edits_above_and_below()
+  const Edit = (line: number, text: string) => ({newText: text,
+    range: {start: {line: line, character: 0}, end: {line: line, character: 0}}})
+  Lsp(Completion([Item('name', {additionalTextEdits: [Edit(0, "import name\n"), Edit(2, "tail\n")]})]))
+  g:SetBuf(['top', 'na', 'end'], 2)
+  g:Type($"A{C}\<Tab>\<C-y>" .. W() .. "X\<Esc>")
+  assert_equal(['import name', 'top', 'nameX', 'tail', 'end'], getline(1, '$'))
+  NoLsp()
+enddef
