@@ -236,8 +236,9 @@ deleted, and changes inside a directory are made before it is renamed. A
 change that cannot be done, like two entries with the same name, or a name
 that exists on disk (a dotfile that is hidden too), is reported and nothing
 is changed. Deleting is permanent (no trash), and directories are deleted
-with everything in them. A copied link stays a link. Buffers of moved or
-renamed files keep their old name.
+with everything in them. A copied link is a link to the same file (in a
+copied directory, a link to something in it leads to the copy of that).
+Buffers of moved or renamed files keep their old name.
  
 Keys in a directory buffer ~
 Named as in the "mappings" option:

@@ -648,3 +648,42 @@ def g:Test_files_move_into_deleted_directory()
     assert_equal(['a'], readfile(root .. '/sub/a.txt'))
   })
 enddef
+
+# Copy the links rel (to a.txt), abs (to root/a.txt) and broken into another
+# directory, and rel in its own: each copy leads where the original does
+def g:Test_files_copy_link_keeps_target()
+  WithFixture(() => {
+    system($'cd {shellescape(root)} && ln -s a.txt rel && ln -s {shellescape(root)}/a.txt abs && ln -s gone broken && ln -s sub/deep dirlink')
+    EditDir()
+    const lines = ['rel', 'abs', 'broken', 'dirlink/']->mapnew((_, n) => getline(index(Names(), n) + 1))
+    append('$', lines[0] .. '2')
+    EditDir('sub')
+    append('$', lines)
+    write
+    for f in ['rel2', 'sub/rel', 'sub/abs']
+      assert_equal('link', getftype($'{root}/{f}'), f)
+      assert_equal(root .. '/a.txt', resolve($'{root}/{f}'), f)
+    endfor
+    assert_equal('link', getftype(root .. '/sub/broken'))
+    assert_equal(root .. '/gone', resolve(root .. '/sub/broken'))
+    assert_equal(root .. '/sub/deep', resolve(root .. '/sub/dirlink'))
+  })
+enddef
+
+# In a copied directory, links out of it keep their target; links to
+# something in it lead to the copy of that
+def g:Test_files_copy_directory_keeps_link_targets()
+  WithFixture(() => {
+    system($'cd {shellescape(root)}/sub && ln -s ../a.txt out && ln -s c.txt in && ln -s ../c.txt deep/in')
+    mkdir(root .. '/x/y', 'p')
+    EditDir()
+    const line = getline(index(Names(), 'sub/') + 1)
+    EditDir('x/y')
+    append('$', line)
+    write
+    const copy = root .. '/x/y/sub'
+    assert_equal(root .. '/a.txt', resolve(copy .. '/out'))
+    assert_equal(copy .. '/c.txt', resolve(copy .. '/in'))
+    assert_equal(copy .. '/c.txt', resolve(copy .. '/deep/in'))
+  })
+enddef

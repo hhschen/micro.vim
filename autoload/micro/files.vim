@@ -415,18 +415,38 @@ enddef
 # ---------------------------------------------------------------------------
 # Doing them
 # ---------------------------------------------------------------------------
-def CopyTree(src: string, dst: string)
+# Copy link src as a link to the same file. A relative target counts from
+# the directory of the link, so in another directory it becomes absolute;
+# except in a copied directory (from top): a link to something in it leads to
+# the copy of that.
+def CopyLink(src: string, dst: string, top: string)
+  var target = system($'readlink {shellescape(src)}')->substitute('\n$', '', '')
+  const dir = resolve(fnamemodify(src, ':h'))
+  if target != '' && target !~ '^/' && dir !=# resolve(fnamemodify(dst, ':h'))
+    const path = simplify(dir .. '/' .. target)
+    const root = resolve(fnamemodify(top, ':h')) .. '/' .. fnamemodify(top, ':t')
+    if src ==# top || (path !=# root && !Under(path, root))
+      target = path
+    endif
+  endif
+  if target == ''
+    throw $'cannot read link {Short(src)}'
+  endif
+  const out = system($'ln -s {shellescape(target)} {shellescape(dst)}')
+  if v:shell_error != 0
+    throw $'cannot copy {Short(src)}: {trim(out)}'
+  endif
+enddef
+
+def CopyTree(src: string, dst: string, top = src)
   if has('unix') && getftype(src) == 'link'
     # A link stays a link: it may point to a directory above it. Vim has no
     # function to make one.
-    const out = system($'cp -RP {shellescape(src)} {shellescape(dst)}')
-    if v:shell_error != 0
-      throw $'cannot copy {Short(src)}: {trim(out)}'
-    endif
+    CopyLink(src, dst, top)
   elseif isdirectory(src)
     mkdir(dst, 'p')
     for name in readdir(src)
-      CopyTree(src .. '/' .. name, dst .. '/' .. name)
+      CopyTree(src .. '/' .. name, dst .. '/' .. name, top)
     endfor
   else
     if writefile(readblob(src), dst) != 0
