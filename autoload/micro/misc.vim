@@ -211,8 +211,10 @@ enddef
 
 # BufWriteCmd replaces Vim's write and its BufWritePre/Post: run them here
 def DoWriteEvent(event: string, file: string)
-  if exists($'#{event}#{fnameescape(file)}')
-    execute $'doautocmd <nomodeline> {event}' fnameescape(file)
+  # (exists('#event#pattern') compares patterns literally: '*' is not the
+  # file. silent: no "No matching autocommands")
+  if exists($'#{event}')
+    execute $'silent doautocmd <nomodeline> {event}' fnameescape(file)
   endif
 enddef
 
@@ -220,9 +222,13 @@ def SudoWrite()
   const target = expand('<afile>:p')
   const own = target == expand('%:p')
   # The lines :w was given ('[ and '] in BufWriteCmd); all for a plain :w
-  const range = $"{line("'[")},{line("']")}"
+  var range = $"{line("'[")},{line("']")}"
   const whole = line("'[") == 1 && line("']") == line('$')
   DoWriteEvent('BufWritePre', target)
+  if whole
+    # The autocommands may have added or removed lines
+    range = '%'
+  endif
   if !NeedsSudo(target)
     # Written somewhere else, or the permissions changed: a plain write
     execute $'noautocmd keepalt :{range}write!' fnameescape(target)

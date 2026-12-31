@@ -132,3 +132,21 @@ def g:Test_misc_sudo_write_fails()
   setfperm(file, 'rw-r--r--')
   delete(dir, 'rf')
 enddef
+
+# A BufWritePre autocommand that adds or removes lines: all of the result is
+# written
+def g:Test_misc_sudo_write_after_bufwritepre_changes_lines()
+  for [change, want] in [['call append("$", "added")', ['new', 'b', 'added']], ['$delete', ['new']]]
+    const dir = tempname()
+    mkdir(dir, 'p')
+    const file = dir .. '/ro.txt'
+    writefile(['old', 'b'], file)
+    setfperm(file, 'r--r--r--')
+    RunChild(dir, $'{{sudo_write: {string(FakeSudo(dir))}}}', ['-i', 'NONE', file,
+      '-c', $'autocmd BufWritePre * {change}',
+      '-c', 'call setline(1, "new")', '-c', 'silent! call feedkeys(":w\r", "xt")',
+      '-c', $'call writefile([&modified], "{dir}/out")', '-c', 'qall!'])
+    assert_equal(want, readfile(file))
+    delete(dir, 'rf')
+  endfor
+enddef
