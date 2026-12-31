@@ -337,6 +337,8 @@ enddef
 def ToList(x: any): list<any>
   if type(x) == v:t_list
     return x
+  elseif type(x) == v:t_dict
+    return [x]
   elseif type(x) == v:t_string
     return empty(x) ? [] : [x]
   endif
@@ -352,6 +354,8 @@ def Normalize(raw: any): dict<any>
   if s.src !~ '^\%(\a[[:alnum:]+.-]*:\|git@\|/\|\~\)'
     s.src = $'https://github.com/{s.src}'   # 'owner/repo' shorthand
   endif
+  # git runs without a shell, which would do this
+  s.src = s.src->substitute('^\~\ze/', (_) => expand('~'), '')
   if !s->has_key('name')
     s.name = fnamemodify(s.src, ':t')->substitute('\.git$', '', '')
   endif
@@ -392,14 +396,24 @@ def Register(raw: any, as_dep: bool, add_opts: dict<any>, added: list<string>): 
     if p.implicit && !as_dep
       p.implicit = false
       p.spec = s
+      p.src = s.src
+      p.version = s.version
+      p.lazy = lazy
       p->extend(triggers)
-      if p.processed
-        if !lazy && p.lazy && p.installed
-          p.lazy = false
-          SafeLoad(s.name)
-        endif
+      var new_deps: list<string> = []
+      p.deps = ToList(get(s, 'dependencies', []))
+        ->mapnew((_, d) => Register(d, true, add_opts, new_deps))
+      var at = index(added, s.name)
+      if at >= 0
+        added->extend(new_deps, at)   # dependencies come first
       else
-        p.lazy = lazy
+        added->extend(new_deps)
+        # From an earlier Add(): process it again with this spec, unless it
+        # is being installed right now (AfterInstall() goes on with it)
+        if p.installed || index(pending_install, s.name) >= 0
+          p.group = ''
+          added->add(s.name)
+        endif
       endif
     endif
     return s.name
@@ -458,7 +472,9 @@ def Process(name: string): bool
 
   p.installed = isdirectory(p.dir)
   if p.installed
-    if p.lazy
+    if p.loaded
+      return changed
+    elseif p.lazy
       SourceFtdetect(p)
       SetupTriggers(p)
     else
@@ -614,8 +630,12 @@ def SetupTriggers(p: dict<any>)
     endif
     var parts = split(e)
     var pat = len(parts) > 1 ? parts[1 :]->join(' ') : '*'
-    execute $'autocmd {p.group} {parts[0]} {pat} '
-      .. $'LazyEvent("{p.name}", "{parts[0]}", expand("<amatch>"))'
+    # One autocommand per event of 'BufReadPost,BufNewFile': the one that
+    # fired is replayed
+    for ev in split(parts[0], ',')
+      execute $'autocmd {p.group} {ev} {pat} '
+        .. $'LazyEvent("{p.name}", "{ev}", expand("<amatch>"))'
+    endfor
   endfor
 
   var idx = 0
@@ -703,7 +723,8 @@ def LazyKey(name: string, idx: number, mode: string)
       prefix ..= string(count)
     endif
   endif
-  feedkeys(prefix .. KeysToBytes(k.lhs), 'm')
+  # i: before keys that were typed after the mapping
+  feedkeys(prefix .. KeysToBytes(k.lhs), 'im')
 enddef
 
 def DefaultRegister(): string
@@ -953,6 +974,14 @@ def AfterInstall(targets: list<dict<any>>, tasks: list<dict<any>>)
   LockWrite()
   Fire('MicroPackChanged', installed->mapnew((_, t) => EventTarget(t.name)), 'install')
 
+  # All of them are there now, whichever comes first: a plugin loads its
+  # dependencies before itself
+  for t in installed
+    if plugins->has_key(t.name)
+      plugins[t.name].installed = true
+    endif
+  endfor
+
   # Load what was just installed and is not lazy
   var before = AugroupsFor('FileType')
   var loaded_any = false
@@ -961,7 +990,6 @@ def AfterInstall(targets: list<dict<any>>, tasks: list<dict<any>>)
       continue
     endif
     var p = plugins[t.name]
-    p.installed = true
     if p.lazy && !get(p, 'want_load', false)
       SourceFtdetect(p)
     else
