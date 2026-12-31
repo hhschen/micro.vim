@@ -323,7 +323,7 @@ def Plan(): any
   for buf in bufs
     const dir = DirOf(buf)
     for text in getbufline(buf, 1, '$')
-      var line = Parse(text)
+      const line = Parse(text)
       # Blanks around a name are dropped, unless the entry is named so
       const entry = get(entries, line.id, {path: ''})
       const same = fnamemodify(entry.path, ':t') ==# substitute(line.name, '/$', '', '')
