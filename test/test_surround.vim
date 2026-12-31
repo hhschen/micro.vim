@@ -96,3 +96,27 @@ def g:Test_surround_dot_repeat()
   g:Type('saiw)W.')
   assert_equal('(a) (b)', getline(1))
 enddef
+
+# Only blanks inside: the left and right padding are the same blanks
+def g:Test_surround_delete_padded_only_blanks()
+  g:SetBuf(['a (   )bcd'], 1, 4)
+  g:Type('sd(')
+  assert_equal('a bcd', getline(1))
+enddef
+
+# An escaped quote is skipped, also after multibyte text
+def g:Test_surround_escaped_quote_after_multibyte()
+  g:SetBuf(['中文 "a\"b" c'], 1, 9)
+  g:Type('sd"')
+  assert_equal('中文 a\"b c', getline(1))
+enddef
+
+# On the name of a call: that call, not the ( ) around it
+def g:Test_surround_delete_function_on_name()
+  g:SetBuf(['bar(foo(x))'], 1, 6)
+  g:Type('sdf')
+  assert_equal('bar(x)', getline(1))
+  g:SetBuf(['(a + foo(x))'], 1, 7)
+  g:Type('sdf')
+  assert_equal('(a + x)', getline(1))
+enddef

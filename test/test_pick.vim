@@ -402,3 +402,42 @@ def g:Test_pick_grep_deep_line_preview()
     assert_equal('5000 ', nr[0].text)
   })
 enddef
+
+# A path that matches the ignore regex twice drops only itself
+def g:Test_pick_ignore_matches_twice()
+  WithFixture(() => {
+    mkdir('dist/dist', 'p')
+    writefile([], 'dist/dist/x.js')
+    writefile([], 'dist/y.js')
+    g:micro.pick.ignore = 'dist'
+    execute "normal \<Plug>(micro-pick-files)"
+    WaitFor(() => Title() !~ '…')
+    Settle()
+    assert_equal(['a.vim', 'b.txt', 'c.bin'], Results())
+  })
+enddef
+
+# Without rg there is no column in the output: a number at the start of the
+# text is text
+def g:Test_pick_grep_without_rg_number_in_text()
+  WithFixture(() => {
+    writefile(['10:30 meeting'], 'n.txt')
+    mkdir('bin')
+    system($'ln -s "$(command -v grep)" bin/grep')
+    const path = $PATH
+    $PATH = getcwd() .. '/bin'
+    try
+      assert_false(executable('rg') == 1)
+      execute "normal \<Plug>(micro-pick-grep)"
+      g:Type('meeting')
+      WaitFor(() => Title() =~ '(1)' && Title() !~ '…')
+      Settle()
+      assert_equal(['n.txt:1: 10:30 meeting'], Results())
+      g:Type("\<CR>")
+      assert_equal(1, col('.'))
+    finally
+      $PATH = path
+    endtry
+    enew!
+  })
+enddef

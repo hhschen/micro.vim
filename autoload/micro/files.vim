@@ -79,7 +79,7 @@ var hidden: bool = get(config, 'hidden', false)
 # ---------------------------------------------------------------------------
 # Directory key: absolute, with "/" at the end
 def DirKey(dir: string): string
-  const d = fnamemodify(expand(dir), ':p')
+  const d = fnamemodify(dir, ':p')
   return d =~ '/$' ? d : d .. '/'
 enddef
 
@@ -270,17 +270,27 @@ def Exists(path: string, over: dict<bool>): bool
   return has_key(over, path) ? over[path] : getftype(path) != ''
 enddef
 
-# Can todo[i] run now? Its destination must be free (a path that is being
-# deleted gets deleted first), and a move or delete of P waits for every
-# other operation that reads from P or writes inside it.
+# A rename that only changes case where the file system ignores case: the
+# destination "exists", but it is the file itself, not another entry
+def CaseOnly(o: dict<any>): bool
+  return o.op == 'move' && o.src !=# o.dst && o.src ==? o.dst
+    && index(readdir(fnamemodify(o.dst, ':h')), fnamemodify(o.dst, ':t')) < 0
+enddef
+
+# Can todo[i] run now?
+# - Its destination must be free: a path that is deleted or moved away goes
+#   first.
+# - What is put inside a directory that is deleted waits for the delete.
+# - A move or delete of P waits for every other operation that reads from P,
+#   a move also for those that write inside it.
 def Ready(todo: list<dict<any>>, i: number, over: dict<bool>): bool
   var o = todo[i]
-  if o.dst != '' && Exists(o.dst, over)
-    const case_only = o.op == 'move' && o.src !=# o.dst && o.src ==? o.dst
-    const freed = indexof(todo, (_, t) => t.op == 'delete' && t.src ==# o.dst) >= 0
-    if !case_only && !freed
-      return false
-    endif
+  if o.dst != '' && Exists(o.dst, over) && !CaseOnly(o)
+    return false
+  endif
+  if o.dst != '' && indexof(todo, (_, t) => t.op == 'delete'
+      && Under(o.dst, t.src) && !Under(o.src, t.src)) >= 0
+    return false
   endif
   if o.op != 'move' && o.op != 'delete'
     return true
@@ -288,7 +298,7 @@ def Ready(todo: list<dict<any>>, i: number, over: dict<bool>): bool
   for j in range(len(todo))
     var t = todo[j]
     if j != i && ((t.src != '' && (t.src ==# o.src || Under(t.src, o.src)))
-        || (t.dst != '' && Under(t.dst, o.src)))
+        || (o.op == 'move' && t.dst != '' && Under(t.dst, o.src)))
       return false
     endif
   endfor
@@ -302,11 +312,22 @@ def Plan(): any
   var occ: dict<list<string>> = {}    # id -> destinations of its lines
   var dsts: dict<bool> = {}
   const bufs = Buffers()
+  # path -> its id in the lists as they are now. A line yanked before its
+  # directory was read again has an older id for the same path.
+  var current: dict<number> = {}
+  for buf in bufs
+    for id in getbufvar(buf, 'microfiles_orig')
+      current[entries[id].path] = id
+    endfor
+  endfor
   for buf in bufs
     const dir = DirOf(buf)
     for text in getbufline(buf, 1, '$')
       const line = Parse(text)
-      const name = trim(line.name)
+      # Blanks around a name are dropped, unless the entry is named so
+      const entry = get(entries, line.id, {path: ''})
+      const same = fnamemodify(entry.path, ':t') ==# substitute(line.name, '/$', '', '')
+      const name = same && line.name != '' ? line.name : trim(line.name)
       if name == ''
         continue
       endif
@@ -324,7 +345,8 @@ def Plan(): any
       if line.id == 0
         ops->add({op: 'create', src: '', dst: dst, dir: name =~ '/$'})
       else
-        occ[line.id] = get(occ, line.id, [])->add(dst)
+        const id = get(current, entry.path, line.id)
+        occ[id] = get(occ, id, [])->add(dst)
       endif
     endfor
   endfor
@@ -344,6 +366,20 @@ def Plan(): any
         ops->add({op: !kept && i == 0 ? 'move' : 'copy', src: src, dst: to[i]})
       endfor
     endfor
+  endfor
+  # Lines of a directory that has no buffer any more: copies
+  const listed = values(current)
+  for [id, to] in items(occ)
+    if index(listed, str2nr(id)) < 0
+      const src = entries[id].path
+      ops->extend(to->copy()->filter((_, d) => d !=# src)
+        ->mapnew((_, d) => ({op: 'copy', src: src, dst: d})))
+    endif
+  endfor
+  for o in ops
+    if o.src != '' && o.dst != '' && Under(o.dst, o.src)
+      return $'cannot {o.op} {Short(o.src)} into itself'
+    endif
   endfor
 
   # Order them (see Ready())
@@ -380,7 +416,14 @@ enddef
 # Doing them
 # ---------------------------------------------------------------------------
 def CopyTree(src: string, dst: string)
-  if isdirectory(src)
+  if has('unix') && getftype(src) == 'link'
+    # A link stays a link: it may point to a directory above it. Vim has no
+    # function to make one.
+    const out = system($'cp -RP {shellescape(src)} {shellescape(dst)}')
+    if v:shell_error != 0
+      throw $'cannot copy {Short(src)}: {trim(out)}'
+    endif
+  elseif isdirectory(src)
     mkdir(dst, 'p')
     for name in readdir(src)
       CopyTree(src .. '/' .. name, dst .. '/' .. name)
@@ -408,9 +451,6 @@ def Remove(path: string)
 enddef
 
 def Run(o: dict<any>)
-  if o.op != 'create' && o.op != 'delete' && Under(o.dst, o.src)
-    throw $'cannot {o.op} {Short(o.src)} into itself'
-  endif
   if o.op == 'create'
     if o.dir
       mkdir(o.dst, 'p')
@@ -448,8 +488,8 @@ enddef
 # Read every directory buffer again from disk. A directory that is gone is
 # replaced by its nearest parent in the windows that show it.
 def Refresh()
+  # next_id goes on: an id yanked before now must not become another entry's
   entries = {}
-  next_id = 1
   for buf in Buffers()
     var dir = DirOf(buf)
     if isdirectory(dir)
@@ -666,7 +706,7 @@ def Sidebar(arg = '')
       dir = getcwd()
     endif
   endif
-  dir = DirKey(dir)
+  dir = DirKey(isdirectory(dir) ? dir : expand(dir))
   if !isdirectory(dir)
     Msg($'not a directory: {dir}', 'ErrorMsg')
     return

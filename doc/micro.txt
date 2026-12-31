@@ -59,6 +59,7 @@ Insert mode autopairs.
 			down and the cursor on an indented line in between
  
 A pair is not inserted after a backslash, and ' is not paired after a letter.
+An escaped closing character (\" or \)) is inserted, not jumped over.
 When the completion menu is visible and an item is selected, <CR> accepts it.
  
 Options ~
@@ -235,8 +236,8 @@ deleted, and changes inside a directory are made before it is renamed. A
 change that cannot be done, like two entries with the same name, or a name
 that exists on disk (a dotfile that is hidden too), is reported and nothing
 is changed. Deleting is permanent (no trash), and directories are deleted
-with everything in them. Buffers of moved or renamed files keep their old
-name.
+with everything in them. A copied link stays a link. Buffers of moved or
+renamed files keep their old name.
  
 Keys in a directory buffer ~
 Named as in the "mappings" option:

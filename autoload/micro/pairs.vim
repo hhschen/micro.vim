@@ -11,7 +11,7 @@ vim9script noclear
 #                         |
 #                       }
 #
-# A pair is not inserted after a backslash, and ' is not paired after a
+# A pair is not inserted (or jumped out of) after a backslash, and ' is not paired after a
 # letter, so typing don't or \( works as expected.
 #
 # Enable with g:micro.pairs = {...}. Options:
@@ -66,6 +66,11 @@ def After(): string
   return ch == '' ? ' ' : ch
 enddef
 
+# Is the cursor after a backslash that escapes what comes next?
+def Escaped(): bool
+  return len(matchstr(strpart(getline('.'), 0, col('.') - 1), '\\*$')) % 2 == 1
+enddef
+
 def Open(key: string): string
   const p = pairs[key]
   if Disabled() || Before() .. After() !~ p.neigh
@@ -75,14 +80,14 @@ def Open(key: string): string
 enddef
 
 def Close(key: string): string
-  if !Disabled() && After() ==# key
+  if !Disabled() && After() ==# key && !Escaped()
     return right
   endif
   return key
 enddef
 
 def CloseOpen(key: string): string
-  if !Disabled() && After() ==# key
+  if !Disabled() && After() ==# key && !Escaped()
     return right
   endif
   return Open(key)

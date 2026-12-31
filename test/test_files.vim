@@ -506,3 +506,145 @@ def g:Test_files_mappings_option()
     assert_match('go-in)', maparg('<CR>', 'n'))
   })
 enddef
+
+# The deleted entry comes after the renamed one: it still goes first
+def g:Test_files_rename_onto_later_deleted_name()
+  WithFixture(() => {
+    EditDir()
+    Go('b.txt')
+    g:Type('dd')
+    Go('a.txt')
+    Rename('b.txt')
+    write
+    assert_equal(['.hidden', 'b.txt', 'sub'], Ls())
+    assert_equal(['a'], readfile(root .. '/b.txt'))
+  })
+enddef
+
+# A line deleted and typed again is a new, empty file
+def g:Test_files_delete_and_create_same_name()
+  WithFixture(() => {
+    EditDir()
+    Go('a.txt')
+    g:Type("ccb2.txt\<Esc>")
+    setline('.', 'a.txt')
+    write
+    assert_equal(['.hidden', 'a.txt', 'b.txt', 'sub'], Ls())
+    assert_equal([], readfile(root .. '/a.txt'))
+  })
+enddef
+
+# Names that differ only in case are two files, except where the file system
+# ignores case
+def g:Test_files_case_swap_keeps_both()
+  WithFixture(() => {
+    writefile(['upper'], root .. '/A.txt')
+    if readfile(root .. '/a.txt') == ['upper']
+      return
+    endif
+    EditDir()
+    Go('a.txt')
+    Rename('tmp')
+    Go('A.txt')
+    Rename('a.txt')
+    Go('tmp')
+    Rename('A.txt')
+    silent! write
+    assert_equal(['a', 'upper'], (readfile(root .. '/a.txt') + readfile(root .. '/A.txt'))->sort())
+  })
+enddef
+
+def g:Test_files_names_with_outer_blanks_are_kept()
+  WithFixture(() => {
+    writefile(['x'], root .. '/ lead')
+    writefile(['x'], root .. '/trail ')
+    EditDir()
+    append('$', 'new.txt')
+    write
+    assert_equal([' lead', '.hidden', 'a.txt', 'b.txt', 'new.txt', 'sub', 'trail '], Ls())
+  })
+enddef
+
+# A line yanked before the last :w: its id must not be taken for the entry
+# that has that number now
+def g:Test_files_put_from_before_write()
+  WithFixture(() => {
+    EditDir()
+    const line = getline(index(Names(), 'a.txt') + 1)
+    # From here on the lists are longer or shorter: other ids
+    append('$', 'aa/')
+    write
+    append('$', line->substitute('a.txt$', 'copy.txt', ''))
+    silent! write
+    assert_equal('', getftype(root .. '/copy.txt'), 'copied another entry')
+  })
+enddef
+
+# A yanked line stays a copy of its entry when its directory is read again
+def g:Test_files_put_after_reload()
+  WithFixture(() => {
+    EditDir()
+    Go('a.txt')
+    g:Type('yy')
+    edit!
+    g:Type('p')
+    Rename('copy.txt')
+    write
+    assert_true(filereadable(root .. '/copy.txt'), 'the copy was ignored')
+  })
+enddef
+
+# Nothing is done when one of the operations cannot be
+def g:Test_files_move_into_itself_changes_nothing()
+  WithFixture(() => {
+    EditDir()
+    Go('a.txt')
+    g:Type('dd')
+    Go('sub/')
+    Rename('sub/deep/sub/')
+    silent! write
+    assert_equal(['.hidden', 'a.txt', 'b.txt', 'sub'], Ls())
+    assert_true(&modified, 'edits lost')
+  })
+enddef
+
+# Copying a directory keeps the links in it (one may point to its parent)
+def g:Test_files_copy_directory_with_link()
+  WithFixture(() => {
+    system($'ln -s .. {shellescape(root .. "/sub/up")}')
+    EditDir()
+    Go('sub/')
+    g:Type('yyp')
+    Rename('copy/')
+    silent! write
+    assert_equal(['c.txt', 'deep', 'up'], Ls('copy'))
+    assert_match('^link', getftype(root .. '/copy/up'))
+  })
+enddef
+
+def g:Test_files_directory_with_wildcards_in_name()
+  WithFixture(() => {
+    mkdir(root .. '/x[ab]/in', 'p')
+    mkdir(root .. '/xa')
+    EditDir('x[ab]')
+    assert_equal(['in/'], Names())
+    Go('in/')
+    g:Type("\<CR>-")
+    assert_equal(['in/'], Names())
+  })
+enddef
+
+# Something put in a directory whose line is deleted is not deleted with it
+def g:Test_files_move_into_deleted_directory()
+  WithFixture(() => {
+    EditDir()
+    Go('sub/')
+    g:Type('dd')
+    Go('a.txt')
+    Rename('sub/a.txt')
+    write
+    assert_equal(['.hidden', 'b.txt', 'sub'], Ls())
+    assert_equal(['a.txt'], Ls('sub'))
+    assert_equal(['a'], readfile(root .. '/sub/a.txt'))
+  })
+enddef

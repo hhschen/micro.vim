@@ -176,8 +176,13 @@ def DropIgnored(lines: list<string>): list<string>
     # :def function naming a builtin that this Vim lacks (before 9.1.0009)
     # does not compile at all, whatever exists() says.
     const hits = call('matchstrlist', [lines, pat])
+    var last = -1
     for i in range(len(hits) - 1, 0, -1)
-      remove(lines, hits[i].idx)
+      # A line that matches more than once has more than one hit
+      if hits[i].idx != last
+        last = hits[i].idx
+        remove(lines, last)
+      endif
     endfor
     return lines
   endif
@@ -1171,9 +1176,13 @@ def OpenBuffer(item: dict<any>, cmd: string)
 enddef
 
 # --- grep ---
+# Does the command print the column? rg does, grep does not
+var grep_column = true
+
 def GrepCommand(pattern: string): list<string>
   const defaults = UseDefaultIgnore()
-  if executable('rg')
+  grep_column = executable('rg') == 1
+  if grep_column
     # No --sort: rg searches in parallel and the first `limit` results come fast
     var cmd = ['rg', '--line-number', '--column', '--no-heading', '--color=never',
       '--smart-case', '--hidden', '--glob=!.git']
@@ -1196,7 +1205,8 @@ enddef
 
 # rg gives file:line:col:text, grep gives file:line:text
 def ParseGrep(line: string): dict<any>
-  const m = matchlist(line, '^\(.\{-}\):\(\d\+\):\%(\(\d\+\):\)\=\(.*\)$')
+  const m = matchlist(line, grep_column ? '^\(.\{-}\):\(\d\+\):\(\d\+\):\(.*\)$'
+    : '^\(.\{-}\):\(\d\+\):\(\)\(.*\)$')
   if empty(m)
     return {}
   endif
