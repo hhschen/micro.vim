@@ -154,7 +154,7 @@ def FindSame(ch: string, pos: list<number>): dict<any>
   var cols: list<number> = []
   var i = stridx(line, ch)
   while i >= 0
-    if i == 0 || line[i - 1] != '\'
+    if i == 0 || strpart(line, i - 1, 1) != '\'
       cols->add(i + 1)
     endif
     i = stridx(line, ch, i + len(ch))
@@ -208,7 +208,9 @@ enddef
 
 # Function call: a name directly before ( )
 def FindCall(pos: list<number>): dict<any>
-  var s = FindPair('(', ')', pos)
+  # On the name: the ( after it, not one around the call
+  const paren = matchend(getline(pos[0]), $'\%(\k\|\.\)*\%{pos[1]}c\%(\k\|\.\)\+(')
+  var s = FindPair('(', ')', paren > 0 ? [pos[0], paren] : pos)
   if empty(s)
     return {}
   endif
@@ -248,7 +250,9 @@ def Find(id: string, pos: list<number>): dict<any>
       const left_line = getline(s.l[0])
       s.l[3] += len(matchstr(strpart(left_line, s.l[3]), '^\s*'))
       const right_line = getline(s.r[0])
-      s.r[1] -= len(matchstr(strpart(right_line, 0, s.r[1] - 1), '\s*$'))
+      # On one line, only what the left side has not taken: (   )
+      const from = s.l[2] == s.r[0] ? s.l[3] : 0
+      s.r[1] -= len(matchstr(strpart(right_line, from, s.r[1] - 1 - from), '\s*$'))
     endif
   elseif id ==# 'b'
     s = Closest([FindPair('(', ')', pos), FindPair('[', ']', pos), FindPair('{', '}', pos)], pos)
