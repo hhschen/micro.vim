@@ -52,3 +52,13 @@ def g:Test_pairs_disable()
   assert_equal('(x', getline(1))
   unlet b:micropairs_disable
 enddef
+
+# After a backslash the closing character is text, not the end of the pair
+def g:Test_pairs_no_jump_after_backslash()
+  g:SetBuf(['"a\"'], 1, 4)
+  g:Type("i\"\<Esc>")
+  assert_equal('"a\""', getline(1))
+  g:SetBuf(['(a\)'], 1, 4)
+  g:Type("i)\<Esc>")
+  assert_equal('(a\))', getline(1))
+enddef
